@@ -22,7 +22,7 @@ func orbit(delta: Vector2) -> void:
 	update_pose()
 
 func zoom(steps: float) -> void:
-	distance = clampf(distance * pow(0.90, steps), 0.65, 4.0)
+	distance = clampf(distance * pow(0.90, steps), 0.18, 4.0)
 	update_pose()
 
 func pan(delta: Vector2) -> void:

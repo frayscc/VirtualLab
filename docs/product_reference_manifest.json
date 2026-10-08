@@ -1,0 +1,42 @@
+{
+  "01": {
+    "file": "references/product_photos/01.png",
+    "sha256": "18530a172ddfe1362cc2f4ef2fd5c96c9e3f167e3ef648ece3d303e90818d319"
+  },
+  "02": {
+    "file": "references/product_photos/02.png",
+    "sha256": "ffc4ca7ceeb95f0bb4d9976008101cda5c39820c10b215eec16f89579ec6b952"
+  },
+  "03": {
+    "file": "references/product_photos/03.png",
+    "sha256": "dddc370ee6f674a7a1703cf653ac1a5ec31cc2699667afe399c3e43f5627d510"
+  },
+  "04": {
+    "file": "references/product_photos/04.png",
+    "sha256": "28818c260865939625597a417293b6ede34d210e4291d7e786218aa201378606"
+  },
+  "05": {
+    "file": "references/product_photos/05.png",
+    "sha256": "45fa368c57abf51168f771272b924ab7d889c9b9a5a98d9a52c56c1f2e85ba2e"
+  },
+  "06": {
+    "file": "references/product_photos/06.png",
+    "sha256": "e05cb0f80bb262de3817e1ccc3fb2ea3d44d3a60334d9766eafabe5e33021e90"
+  },
+  "07": {
+    "file": "references/product_photos/07.png",
+    "sha256": "556f7c0623b2642a0a15b5b18d5b1baccf6135dd6515d673ae2ed2beba0904f5"
+  },
+  "08": {
+    "file": "references/product_photos/08.png",
+    "sha256": "93f8a958ccdc7113414b22b2cfebdff133fdb17339d8f9a33fa288076b5d9b17"
+  },
+  "09": {
+    "file": "references/product_photos/09.png",
+    "sha256": "d3bb76c88573174451855a0847bad46726dde5b99548ac4c54878b9b3117ce6f"
+  },
+  "10": {
+    "file": "references/product_photos/10.png",
+    "sha256": "038502a5eab9b47b2d96b2fa0233eb65619c21f14dc14aa8751ebf249ceec26a"
+  }
+}

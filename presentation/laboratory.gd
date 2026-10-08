@@ -70,7 +70,7 @@ func build_ui() -> void:
 	library_scroll.add_child(equipment_list)
 	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
 		button(equipment_list, "+  " + definition.display_name, _add_equipment.bind(definition), "Add_" + str(definition.kind))
-	library.add_child(label("教材参考模型\n电路与接线将在后续阶段开放", 13))
+	library.add_child(label("实物参考模型\n电路与接线将在后续阶段开放", 13))
 	var centre: VBoxContainer = VBoxContainer.new()
 	centre.name = "ViewColumn"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -225,7 +225,7 @@ func _inspect_selected() -> void:
 		return
 	var item: EquipmentState = session.equipment[session.selected_id]
 	world.rig.target = item.position + Vector3(0, item.definition.height * 0.5, 0)
-	world.rig.distance = 0.65
+	world.rig.distance = clampf(maxf(item.definition.height, item.definition.footprint.x) * 2.6, 0.18, 1.0)
 	world.rig.azimuth = 0.18
 	world.rig.elevation = 0.50
 	world.rig.update_pose()

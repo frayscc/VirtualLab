@@ -56,7 +56,7 @@ func test_camera_bounds_and_reset() -> void:
 	rig.zoom(100)
 	rig.pan(Vector2(10000, 10000))
 	assert_almost_eq(rig.elevation, 0.25, 0.000001)
-	assert_almost_eq(rig.distance, 0.65, 0.000001)
+	assert_almost_eq(rig.distance, 0.18, 0.000001)
 	assert_true(rig.camera.position.is_finite())
 	lab.find_child("ResetCamera", true, false).pressed.emit()
 	assert_eq(rig.target, Vector3.ZERO)

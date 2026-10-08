@@ -4,13 +4,13 @@ extends RefCounted
 static func definitions() -> Array[EquipmentDefinition]:
 	var result: Array[EquipmentDefinition] = []
 	var rows: Array[Array] = [
-		["supply", "直流电源", Vector2(0.235, 0.085), 0.067, Color("365e79")],
-		["bulb", "小灯泡", Vector2(0.135, 0.085), 0.135, Color("ead8a3")],
-		["switch", "开关", Vector2(0.17, 0.095), 0.125, Color("456f62")],
-		["resistor", "定值电阻", Vector2(0.165, 0.074), 0.074, Color("ccb99b")],
-		["rheostat", "滑动变阻器", Vector2(0.25, 0.13), 0.13, Color("a1a4a0")],
-		["ammeter", "电流表", Vector2(0.18, 0.15), 0.214, Color("46525e")],
-		["voltmeter", "电压表", Vector2(0.18, 0.15), 0.214, Color("46525e")],
+		["supply", "直流电源", Vector2(0.180, 0.048), 0.043, Color("365e79")],
+		["bulb", "小灯泡", Vector2(0.090, 0.035), 0.053, Color("ead8a3")],
+		["switch", "开关", Vector2(0.090, 0.035), 0.060, Color("456f62")],
+		["resistor", "定值电阻", Vector2(0.100, 0.040), 0.040, Color("ccb99b")],
+		["rheostat", "滑动变阻器", Vector2(0.154, 0.060), 0.055, Color("a1a4a0")],
+		["ammeter", "电流表", Vector2(0.095, 0.130), 0.098, Color("46525e")],
+		["voltmeter", "电压表", Vector2(0.095, 0.130), 0.098, Color("46525e")],
 	]
 	for row: Array in rows:
 		var definition: EquipmentDefinition = EquipmentDefinition.new()
@@ -50,5 +50,5 @@ static func supply_definition(count: int) -> EquipmentDefinition:
 		return null
 	var definition: EquipmentDefinition = definitions()[0]
 	definition.variant = StringName(str(count))
-	definition.footprint.x = 0.098 * count + 0.039
+	definition.footprint.x = 0.090 * count
 	return definition

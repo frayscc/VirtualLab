@@ -24,7 +24,7 @@ func test_every_glb_fits_its_catalog_footprint_and_rests_on_table() -> void:
 		assert_lte(absf(low.z), definition.footprint.y * 0.5 + 0.002)
 		assert_lte(high.z, definition.footprint.y * 0.5 + 0.002)
 		assert_lte(high.y, definition.height + 0.002)
-		assert_gt(high.y, 0.04)
+		assert_gt(high.y, 0.02)
 
 func test_meter_common_and_two_range_posts_and_independent_pointer() -> void:
 	for kind: StringName in [&"ammeter", &"voltmeter"]:
@@ -87,10 +87,10 @@ func test_meter_sloped_case_sits_on_base_with_flush_rear() -> void:
 		assert_not_null(case)
 		var mesh: MeshInstance3D = case.get_child(0) as MeshInstance3D
 		var bounds: AABB = mesh.get_aabb()
-		assert_almost_eq(bounds.position.y, 0.022, 0.00001, "case sits on terminal base")
-		assert_almost_eq(bounds.position.z, -0.075, 0.00001, "case and base share the rear plane")
+		assert_almost_eq(bounds.position.y, 0.010, 0.00001, "case sits on terminal base")
+		assert_almost_eq(bounds.position.z, -0.065, 0.00001, "case and base share the rear plane")
 		var vertical: Vector3 = (root.global_basis.inverse() * dial.global_basis).y
-		assert_almost_eq(rad_to_deg(vertical.angle_to(Vector3.UP)), 12.0, 0.001)
+		assert_almost_eq(rad_to_deg(vertical.angle_to(Vector3.UP)), 20.0, 0.001)
 
 func test_supply_variants_have_expected_cell_counts_and_footprints() -> void:
 	for count: int in range(1, 5):
@@ -113,3 +113,33 @@ func test_rheostat_has_separate_exposed_wire_and_contact_shoe() -> void:
 	assert_not_null(root.find_child("rheostat__Brown_EnamelWire", true, false))
 	var slider: Node3D = root.find_child("rheostat__Slider", true, false) as Node3D
 	assert_not_null(slider.find_child("*Scraped_ResistanceWire", true, false))
+
+func test_meter_has_embedded_2k_print_and_transparent_cover() -> void:
+	for kind: StringName in [&"ammeter", &"voltmeter"]:
+		var root: Node3D = EquipmentCatalog.model_scene(kind).instantiate() as Node3D
+		add_child_autofree(root)
+		var print_mesh: MeshInstance3D = root.find_child("*DialMount__" + str(kind) + "_dial", true, false) as MeshInstance3D
+		assert_not_null(print_mesh)
+		var material: StandardMaterial3D = print_mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		assert_not_null(material.albedo_texture)
+		assert_eq(material.albedo_texture.get_width(), 2048)
+		assert_eq(material.albedo_texture.get_height(), 2048)
+		var cover: Node3D = root.find_child("*__TransparentCover", true, false) as Node3D
+		assert_not_null(cover)
+		var cover_mesh: MeshInstance3D = cover.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var clear: StandardMaterial3D = cover_mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		assert_ne(clear.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED)
+		assert_lt(clear.albedo_color.a, 0.15, "cover preserves readable dial contrast")
+
+func test_lamp_assembly_is_separate_from_socket_for_future_removal() -> void:
+	var root: Node3D = EquipmentCatalog.model_scene(&"bulb").instantiate() as Node3D
+	add_child_autofree(root)
+	var socket: Node3D = root.find_child("bulb__LampSocket", true, false) as Node3D
+	var lamp: Node3D = root.find_child("bulb__BulbAssembly", true, false) as Node3D
+	assert_not_null(socket)
+	assert_not_null(lamp)
+	assert_ne(socket, lamp)
+	assert_gt(socket.get_child_count(), 0)
+	assert_gt(lamp.get_child_count(), 0)
+	lamp.visible = false
+	assert_true(socket.visible)

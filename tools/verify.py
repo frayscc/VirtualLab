@@ -58,7 +58,7 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'])
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 24 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 26 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     print(f'PASS GUT assertions: {len(cases)} tests')
     run('runtime', [godot, '--headless', '--debug', '--path', str(ROOT), '--quit-after', '120'])

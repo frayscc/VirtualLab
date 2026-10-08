@@ -88,7 +88,7 @@ func test_reconfiguration_keeps_id_and_clamps_enlarged_rotated_equipment() -> vo
 	session.reconfigure_equipment(item.id, EquipmentCatalog.supply_definition(4))
 	assert_eq(item.id, stable_id)
 	assert_eq(session.equipment.size(), 1)
-	assert_almost_eq(item.position.z, 0.5 - 0.431 / 2, 0.000001)
+	assert_almost_eq(item.position.z, 0.5 - 0.360 / 2, 0.000001)
 	assert_eq(item.definition.variant, &"4")
 	session.reconfigure_equipment(item.id, definition)
 	assert_eq(item.definition.kind, &"supply")

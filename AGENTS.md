@@ -1,6 +1,6 @@
 # VirtualLab 开发约束
 
-Phase 0 交互基础已完成；用户追加授权先实现 PDF 参考器材外观，本次范围为七类原创 GLB、导入与视觉验收。每一阶段提交、更新 CHANGELOG 与验收报告，等待用户明确验收后再推进；不要自动开发 MNA、自由接线或存档。活动部件目前仅保留模型节点，不提前实现电气行为。
+Phase 0 交互基础已完成；用户追加授权先实现 实物商品图参考器材外观，本次范围为七类原创 GLB、导入与视觉验收。每一阶段提交、更新 CHANGELOG 与验收报告，等待用户明确验收后再推进；不要自动开发 MNA、自由接线或存档。活动部件目前仅保留模型节点，不提前实现电气行为。
 
 - Godot 4.7.2 Stable，GDScript 优先明确类型；Compatibility 必须可运行。
 - 涉及 Godot 时先读 `.agents/skills/godot/SKILL.md`，根据任务加载相关参考。Skill 是外部开发工具，`.agents/.gdignore` 防止其模板被工程编译。
@@ -13,4 +13,4 @@ Phase 0 交互基础已完成；用户追加授权先实现 PDF 参考器材外�
 - Windows 导出、核显性能与离线便携程序在 Phase 5 验收，不得提前声称通过。
 - 项目 Skills 依 Skill Creator 流程按实际阶段完善，规划见 docs/TOOLCHAIN.md；不提交空壳 Skill。
 
-器材外观必须参照根目录 1.pdf / 2.pdf / 3.pdf，已视觉检查，要求见 docs/EQUIPMENT_REFERENCES.md；未经用户更改不可替换成任意风格。参考图未给实测尺寸，须另行校核。
+用户已明确改用十张实物商品图为主要外观依据，优先级高于旧教材 PDF。参见 docs/PRODUCT_MODEL_ACCEPTANCE.md；按图中标注尺寸校准仪表和变阻器，其余尺寸为原型估计。商品图仅内部参照，不直接作为纹理或发行素材。

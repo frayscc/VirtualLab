@@ -1,4 +1,4 @@
-"""Original textbook-style equipment. Blender 5.2: blender -b --python tools/build_equipment.py.
+"""Original laboratory equipment based on user-supplied multi-angle product references. Blender 5.2: blender -b --python tools/build_equipment.py.
 SI metres, Blender Z-up -> glTF/Godot Y-up. No PDF images or external textures.
 """
 import bpy
@@ -36,23 +36,53 @@ def material(name, color, metal=0, roughness=0.45, alpha=1):
     return m
 
 M = {
-    'base': material('BlueGrey_Plastic', '7C8CA9', roughness=.5),
+    'base': material('Moulded_Black_ABS', '181C20', roughness=.38),
     'dark': material('Dark_Rubber', '2A3036', roughness=.75),
-    'silver': material('Brushed_Metal', 'B5BDC4', .65, .28),
-    'red': material('Red_BindingPost', 'BF2721', roughness=.3),
-    'gold': material('Gold_BatteryWrap', 'EAC655', .25, .3),
+    'silver': material('Brushed_Metal', 'C3C8CC', .85, .25),
+    'red': material('Red_BindingPost', 'BF151B', roughness=.27),
+    'gold': material('Gold_BatteryWrap', 'DF9E26', .65, .28),
     'copper': material('Copper_Winding', 'AD681F', .68, .32),
-    'enamel': material('Brown_EnamelWire', '774421', .25, .48),
+    'enamel': material('Brown_EnamelWire', '727879', .72, .3),
     'bare_wire': material('Scraped_ResistanceWire', 'C5BBB0', .8, .26),
     'coil_core': material('Brown_ResistanceCore', '815024', .15, .65),
     'ceramic': material('Ivory_Ceramic', 'DCCCA8', roughness=.72),
     'white': material('WarmWhite_Dial', 'F8F6ED', roughness=.8),
     'green': material('Green_TerminalPanel', '4FA76C', roughness=.55),
     'black': material('Black_Print', '151B20', roughness=.75),
-    'handle': material('PaleBlue_Insulator', 'A6BAC9', roughness=.45),
-    'glass': material('Clear_BulbGlass', 'BCD7E4', roughness=.12, alpha=.20),
+    'handle': material('Black_InsulatedGrip', '151A1D', roughness=.35),
+    'glass': material('Clear_BulbGlass', 'E4EEEC', roughness=.055, alpha=.095),
+    'cover': material('Clear_Polycarbonate', 'EDF2F2', roughness=.08, alpha=.045),
+    'brass': material('Brass_Contact', 'C49A43', .85, .23),
+    'green_core': material('Green_CeramicResistor', '8C9A5B', roughness=.58),
+    'pointer': material('Red_PointerTip', 'D1281F', roughness=.5),
     'tungsten': material('Tungsten_Filament', '6E5947', .6, .5),
 }
+TEXTURES = OUTPUT.parent / 'textures/equipment'
+
+def textured_material(key, filename, metal=0, roughness=.6):
+    mat=material(key,'FFFFFF',metal,roughness)
+    shader=next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+    node=mat.node_tree.nodes.new('ShaderNodeTexImage')
+    node.image=bpy.data.images.load(str(TEXTURES/filename),check_existing=True)
+    mat.node_tree.links.new(node.outputs['Color'],shader.inputs['Base Color'])
+    M[key]=mat
+
+for key,filename in [('ammeter_dial','ammeter_dial.png'),('voltmeter_dial','voltmeter_dial.png'),
+    ('ammeter_plate','ammeter_plate.png'),('voltmeter_plate','voltmeter_plate.png'),
+    ('battery_label','battery_wrap.png'),('resistor_label','resistor_label.png'),('rheostat_label','rheostat_label.png')]:
+    textured_material(key,filename)
+shader=next(n for n in M['base'].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+for filename, socket in [('abs_normal.png','Normal'),('abs_roughness.png','Roughness')]:
+    node=M['base'].node_tree.nodes.new('ShaderNodeTexImage')
+    node.image=bpy.data.images.load(str(TEXTURES/filename),check_existing=True)
+    node.image.colorspace_settings.name='Non-Color'
+    if socket=='Normal':
+        normal=M['base'].node_tree.nodes.new('ShaderNodeNormalMap')
+        normal.inputs['Strength'].default_value=.22
+        M['base'].node_tree.links.new(node.outputs['Color'],normal.inputs['Color'])
+        M['base'].node_tree.links.new(normal.outputs['Normal'],shader.inputs[socket])
+    else:M['base'].node_tree.links.new(node.outputs['Color'],shader.inputs[socket])
+
 ROOT = None
 KIND = ''
 TERMINALS = {}
@@ -82,20 +112,28 @@ def box(name, size, at, mat, bevel=.001, parent=None):
     if bevel:
         mod = o.modifiers.new('Soft_Edges', 'BEVEL')
         mod.width = bevel
-        mod.segments = 2
+        mod.segments = 3
         bpy.ops.object.modifier_apply(modifier=mod.name)
         mod = o.modifiers.new('Weighted_Normals', 'WEIGHTED_NORMAL')
         bpy.ops.object.modifier_apply(modifier=mod.name)
     return o
 
 
-def cylinder(name, radius, depth, at, mat, axis='z', parent=None, vertices=32):
+def cylinder(name, radius, depth, at, mat, axis='z', parent=None, vertices=64):
     bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=at)
     o = finish(bpy.context.object, name, mat, parent)
     if axis == 'x': o.rotation_euler.y = math.pi/2
     if axis == 'y': o.rotation_euler.x = math.pi/2
     for p in o.data.polygons:
         p.use_smooth = len(p.vertices) == 4
+    if mat == 'battery_label':
+        uv = o.data.uv_layers.active
+        for polygon in o.data.polygons:
+            angles = [math.atan2(o.data.vertices[o.data.loops[i].vertex_index].co.y, o.data.vertices[o.data.loops[i].vertex_index].co.x)/math.tau % 1 for i in polygon.loop_indices]
+            seam = max(angles)-min(angles) > .5
+            for i, angle in zip(polygon.loop_indices, angles):
+                z = o.data.vertices[o.data.loops[i].vertex_index].co.z
+                uv.data[i].uv = (angle + (1 if seam and angle < .5 else 0), z/depth+.5) if len(polygon.vertices)==4 else (.5,.5)
     return o
 
 
@@ -155,235 +193,231 @@ def winding(name, length, radius, z, turns=40, thickness=.0006, parent=None):
     return tube(name, points, thickness, 'copper', parent)
 
 
+def ring(name, outer, inner, height, at, mat, parent=None, ribs=0):
+    vertices=[]; faces=[]; count=64
+    for z,r in [(-height/2,outer),(height/2,outer),(-height/2,inner),(height/2,inner)]:
+        for i in range(count):
+            angle=i*math.tau/count
+            radius=r+(.00035*math.cos(angle*ribs) if ribs and r==outer else 0)
+            vertices.append((radius*math.cos(angle),radius*math.sin(angle),z))
+    for i in range(count):
+        n=(i+1)%count
+        faces.extend([(i,n,n+count,i+count),(i+2*count,i+3*count,n+3*count,n+2*count),
+            (i+count,n+count,n+3*count,i+3*count),(i,i+2*count,n+2*count,n)])
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(vertices,[],faces)
+    obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
+    obj.location=at;finish(obj,name,mat,parent)
+    for polygon in mesh.polygons:polygon.use_smooth=True
+    return obj
+
+
+def decal(name, size, at, mat, plane='top', parent=None):
+    w,h=size
+    if plane=='front':verts=[(-w/2,0,-h/2),(w/2,0,-h/2),(w/2,0,h/2),(-w/2,0,h/2)]
+    else:verts=[(-w/2,-h/2,0),(w/2,-h/2,0),(w/2,h/2,0),(-w/2,h/2,0)]
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],[(0,1,2,3)])
+    uv=mesh.uv_layers.new()
+    for loop,co in zip(uv.data,[(0,0),(1,0),(1,1),(0,1)]):loop.uv=co
+    obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
+    obj.location=at;finish(obj,name,mat,parent)
+    return obj
+
+
+def screw(name, at, parent=None, axis='z', radius=.0021):
+    cylinder(name+'Head',radius,.0012,at,'silver',axis,parent)
+    if axis=='z':a=(at[0]-radius*.6,at[1],at[2]+.00065);b=(at[0]+radius*.6,at[1],at[2]+.00065)
+    else:a=(at[0]-radius*.6,at[1]-.00065,at[2]);b=(at[0]+radius*.6,at[1]-.00065,at[2])
+    line(name+'Slot',a,b,.00018,'dark',parent)
+
+
 def terminal(key, at, mat='red', axis='z'):
-    node = empty('Terminal_'+key, at)
-    node['terminal_key'] = key
-    node['connection_type'] = 'binding_post'
-    cylinder('Post_'+key, .0053, .014, (0, 0, .007), 'silver', parent=node)
-    cylinder('Collar_'+key, .009, .003, (0, 0, .002), 'silver', parent=node)
-    cylinder('Cap_'+key, .0067, .012, (0, 0, .013), mat, parent=node, vertices=24)
-    for i in range(12):
-        a = i*math.tau/12
-        cylinder('Knurl_'+key, .0005, .010, (.0067*math.cos(a), .0067*math.sin(a), .013), mat, parent=node, vertices=6)
-    cylinder('CapTop_'+key, .0025, .0006, (0, 0, .0193), 'silver', parent=node)
-    if axis == 'x': node.rotation_euler.y = math.pi/2
-    # glTF coordinates of the attachment at the outer cap, relative to the model root.
-    point = Vector(at) + (Vector((.0196, 0, 0)) if axis == 'x' else Vector((0, 0, .0196)))
-    TERMINALS[key] = [round(point.x, 6), round(point.z, 6), round(-point.y, 6)]
+    node=empty('Terminal_'+key,at)
+    node['terminal_key']=key;node['connection_type']='binding_post'
+    node['attachment_local']=[0,0,.0196]
+    cylinder('MetalStem',.003,.007,(0,0,.0035),'brass',parent=node)
+    ring('Collar',.0052,.0025,.002,(0,0,.004),'silver',node)
+    ring('KnurledCap',.0045,.0023,.013,(0,0,.013),mat,node,ribs=12)
+    cylinder('SocketShadow',.0022,.0005,(0,0,.0065),'dark',parent=node)
+    if axis in ['x','-x']:node.rotation_euler.y=math.pi/2 if axis=='x' else -math.pi/2
+    if axis=='y':node.rotation_euler.x=math.pi/2
+    direction=Vector((.0196 if axis=='x' else -.0196,0,0)) if axis in ['x','-x'] else Vector((0,-.0196,0)) if axis=='y' else Vector((0,0,.0196))
+    point=Vector(at)+direction
+    TERMINALS[key]=[round(point.x,6),round(point.z,6),round(-point.y,6)]
 
 
 def base(w, d, h=.012):
     box('Base', (w, d, h), (0, 0, h/2), 'base', .003)
     for x in [-w*.38, w*.38]:
         for y in [-d*.34, d*.34]:
-            cylinder('Foot', .008, .003, (x, y, .002), 'dark')
+            cylinder('Foot', min(.004, d*.10), .003, (x, y, .002), 'dark')
 
 
 def supply(count=2):
-    width = .098*count+.039
-    base(width, .085)
-    end = .098*count/2+.004
-    for x in [-end, end]:
-        box('BatteryBracket', (.008, .043, .034), (x, 0, .025), 'silver')
     for index in range(count):
-        x = (index-(count-1)/2)*.098
-        cell = empty('Cell_'+str(index+1),(x,0,0))
-        cylinder('DCell', .025, .093, (0, 0, .040), 'gold', 'x', cell, vertices=48)
-        for offset in [-.045,.045]:
-            cylinder('CellRim', .0254, .002, (offset, 0, .040), 'silver', 'x', cell)
-        text('PositiveSign', '+', (.027, -.0252, .041), .016, 'red', parent=cell)
-        text('CellLabel', '1.5 V', (-.015, -.0254, .040), .010, parent=cell)
-        cylinder('PositiveContact', .006, .005, (.048, 0, .040), 'silver', 'x', cell)
-        if index < count-1:
-            cylinder('SeriesContact', .009, .004, (.049,0,.040), 'copper', 'x', cell)
-    terminal('negative',(-end+.001,-.029,.013),'silver')
-    terminal('positive',(end-.001,-.029,.013))
-    text('SupplyLabel', 'DC / '+str(count)+' CELL'+('S' if count>1 else ''), (0,-.040,.0128), .0065, plane='top')
+        x=(index-(count-1)/2)*.09
+        holder=empty('Holder_'+str(index+1),(x,0,0))
+        # Open bottom and curved side cradle, rather than a solid tray.
+        for y in [-.021,.021]:box('CradleWall',(.079,.005,.018),(0,y,.011),'base',.002,holder)
+        for offset in [-.037,.037]:
+            box('CradleEnd',(.005,.047,.025),(offset,0,.014),'base',.003,holder)
+        for offset in [-.032,.032]:
+            box('BottomCrossbar',(.009,.040,.004),(offset,0,.002),'base',.001,holder)
+        points=[(-.030+j*.007/100,.004*math.cos(j*math.tau/20),.020+.004*math.sin(j*math.tau/20)) for j in range(101)]
+        tube('SpringContact',points,.00055,'silver',holder)
+        cylinder('CellContact',.004,.001,(.030,0,.020),'brass','x',holder)
+        cell=empty('Cell_'+str(index+1),(x,0,0))
+        cylinder('DCell',.0165,.061,(0,0,.024),'battery_label','x',cell,vertices=96)
+        for offset in [-.030,.030]:cylinder('CellRim',.0168,.001,(offset,0,.024),'gold','x',cell)
+        cylinder('PositiveButton',.0055,.002,(.031,0,.024),'silver','x',cell)
+        # Intermediate holder posts are retained visually; outer ends expose two stable terminals.
+        if index:
+            cap=empty('IntermediateNegative_'+str(index),(x-.036,-.020,.019))
+            ring('IntermediateCap',.0045,.0023,.013,(0,0,.013),'dark',cap,ribs=12)
+        if index<count-1:
+            cap=empty('IntermediatePositive_'+str(index),(x+.036,-.020,.019))
+            ring('IntermediateCap',.0045,.0023,.013,(0,0,.013),'red',cap,ribs=12)
+            line('SeriesLink',(x+.036,-.020,.022),(x+.054,-.020,.022),.0012,'brass')
+    end=(count-1)*.045+.036
+    terminal('negative',(-end,-.020,.019),'dark')
+    terminal('positive',(end,-.020,.019))
 
 
 def bulb():
-    base(.135, .085)
-    cylinder('LampSocket', .026, .030, (0, 0, .027), 'silver', vertices=48)
-    cylinder('CeramicInsert', .019, .009, (0, 0, .045), 'ceramic')
-    cylinder('ScrewBase', .015, .018, (0, 0, .052), 'silver')
-    for z in [.045, .049, .053, .057]:
-        cylinder('Thread', .0159, .0015, (0, 0, z), 'silver')
-    # Lathe a pear-shaped bulb envelope with a narrow neck and rounded crown.
-    profile = [(.013,.058),(.014,.065),(.021,.073),(.029,.084),(.033,.097),(.032,.110),(.026,.121),(.015,.130),(.001,.134)]
-    verts, faces = [], []
-    count = 48
-    for r,z in profile:
-        verts += [(r*math.cos(i*math.tau/count), r*math.sin(i*math.tau/count), z) for i in range(count)]
-    for j in range(len(profile)-1):
-        for i in range(count):
-            k=j*count+i; n=j*count+(i+1)%count
-            faces.append((k,n,n+count,k+count))
-    mesh = bpy.data.meshes.new('BulbEnvelope')
-    mesh.from_pydata(verts, [], faces)
-    o=bpy.data.objects.new('BulbEnvelope',mesh);bpy.context.collection.objects.link(o)
-    finish(o,'GlassEnvelope','glass')
-    for p in mesh.polygons:p.use_smooth=True
-    modifier = o.modifiers.new('Rounded_Glass_Profile', 'SUBSURF')
-    modifier.levels = 2
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.modifier_apply(modifier=modifier.name)
-    cylinder('GlassStem', .003, .020, (0,0,.072), 'glass')
-    for x in [-.009,.009]:
-        line('SupportWire',(0,0,.065),(x,0,.098),.00055,'silver')
-    points=[(-.01+i*.02/60,.0015*math.cos(i*math.tau/6),.098+.0015*math.sin(i*math.tau/6)) for i in range(61)]
-    tube('Filament',points,.00035,'tungsten')
-    terminal('left',(-.047,-.006,.013))
-    terminal('right',(.047,-.006,.013))
+    base(.09,.035,.009)
+    terminal('left',(-.034,0,.010),'red');terminal('right',(.034,0,.010),'dark')
+    socket=empty('LampSocket',(0,0,.009))
+    ring('SocketBody',.009,.0057,.017,(0,0,.0085),'base',socket)
+    ring('BrassThreadLiner',.0061,.0053,.014,(0,0,.010),'brass',socket)
+    for x in [-.029,.029]:screw('BaseScrew',(x,-.011,.0095))
+    # A removable assembly is preserved for future twist/unscrew interaction.
+    lamp=empty('BulbAssembly',(0,0,.018))
+    cylinder('ScrewBase',.0053,.010,(0,0,.007),'silver',parent=lamp)
+    thread=[(.0057*math.cos(i*math.tau/24),.0057*math.sin(i*math.tau/24),.002+i*.010/120) for i in range(121)]
+    tube('HelicalScrewThread',thread,.00045,'silver',lamp)
+    cylinder('InsulatedTip',.003,.002,(0,0,.001),'dark',parent=lamp)
+    sphere('GlassEnvelope',.0075,(0,0,.024),'glass',(1,1,1.25),lamp)
+    cylinder('GlassNeck',.0045,.007,(0,0,.015),'glass',parent=lamp)
+    for x in [-.0024,.0024]:line('FilamentSupport',(x,0,.009),(x,0,.024),.00015,'silver',lamp)
+    filament=[(-.0028+i*.0056/48,.0004*math.cos(i*math.tau/6),.024+.0004*math.sin(i*math.tau/6)) for i in range(49)]
+    tube('Filament',filament,.00009,'tungsten',lamp)
 
 
 def switch():
-    base(.17,.095)
-    for x in [-.05,.045]:
-        box('ContactBlock',(.012,.026,.036),(x,0,.030),'silver')
-        line('ContactSlot',(x,-.014,.049),(x,.014,.049),.0018,'dark')
-    pivot=empty('KnifePivot',(-.05,0,.048))
-    box('KnifeBlade',(.092,.014,.003),(.046,0,0),'silver',.0006,pivot)
-    box('InsulatedGrip',(.027,.025,.019),(.101,0,.003),'handle',.004,pivot)
-    pivot.rotation_euler.y=-math.radians(28)
-    cylinder('HingePin',.004,.029,(-.05,0,.048),'copper','y')
-    terminal('left',(-.065,-.026,.013))
-    terminal('right',(.058,-.026,.013))
-    text('SwitchLabel','KNIFE SWITCH',(0,-.040,.0128),.007,plane='top')
+    base(.09,.035,.009)
+    for x in [-.026,.026]:
+        box('BrassContactFoot',(.014,.013,.0015),(x,0,.010),'silver',.0004)
+        for y in [-.004,.004]:box('KnifeContactJaw',(.005,.0015,.014),(x,y,.017),'silver',.0004)
+        screw('ContactScrew',(x,-.009,.011))
+    pivot=empty('KnifePivot',(-.026,0,.023))
+    box('KnifeBlade',(.060,.007,.0015),(.030,0,0),'silver',.0004,pivot)
+    cylinder('BlackGrip',.0038,.015,(.064,0,0),'handle','x',pivot)
+    pivot.rotation_euler.y=-math.radians(25)
+    cylinder('HingePin',.0025,.015,(-.026,0,.023),'brass','y')
+    terminal('left',(-.022,-.010,.010),'dark');terminal('right',(.029,-.010,.010),'red')
 
 
 def resistor():
-    # The textbook resistor rests on two metal mounting feet, without a plastic lamp base.
-    for x in [-.061,.061]:
-        box('MountingFoot',(.016,.055,.006),(x,0,.003),'silver')
-        box('EndBracket',(.005,.030,.036),(x,0,.024),'silver')
-    cylinder('CeramicCore',.019,.121,(0,0,.035),'coil_core','x')
-    winding('ResistanceWire',.11,.0197,.035,38,.001)
-    for x in [-.063,.063]:
-        cylinder('MetalEnd',.021,.006,(x,0,.035),'silver','x')
-    terminal('left',(-.063,0,.052),'silver')
-    terminal('right',(.063,0,.052),'silver')
-    text('ResistorLabel','10 ohm',(0,-.0205,.035),.008)
+    # Black open instrument box with a recessed green ceramic resistor.
+    for y in [-.013,.013]:box('CaseWall',(.095,.009,.016),(0,y,.009),'base',.002)
+    for x in [-.038,.038]:box('CaseEnd',(.023,.022,.016),(x,0,.009),'base',.002)
+    box('RecessFloor',(.064,.017,.002),(0,0,.002),'dark',.001)
+    cylinder('GreenResistor',.0045,.040,(0,0,.009),'green_core','x')
+    for x in [-.022,.022]:
+        cylinder('ResistorEndCap',.0047,.005,(x,0,.009),'silver','x')
+        line('Lead',(x,0,.009),(-.035 if x<0 else .035,0,.011),.0005,'silver')
+    terminal('left',(-.036,0,.018),'red');terminal('right',(.036,0,.018),'dark')
+    decal('ResistanceLabel',(.055,.008),(0,-.018,.015),'resistor_label',plane='front')
 
 
 def rheostat():
-    for x in [-.108,.108]:
-        for y in [-.047,.047]:
-            box('SplayedFoot',(.016,.015,.012),(x,y,.006),'silver')
-        box('EndFrame',(.010,.072,.092),(x,0,.052),'silver')
-    cylinder('CeramicCore',.024,.198,(0,0,.048),'coil_core','x')
-    # Preserve gaps between turns; only the upper arc is scraped, never a conductive solid strip.
-    coated_points, bare_points = [], []
-    steps = 32
-    for turn in range(58):
+    # Dimensions follow the annotated merchant photo: 15.2 x 3.5 x 5.5 cm.
+    for x in [-.059,.059]:
+        box('MountingFoot',(.019,.035,.003),(x,0,.0015),'base',.001)
+        ring('MountingHole',.0025,.0015,.0005,(x,-.010,.0033),'silver')
+        box('UprightFrame',(.005,.018,.043),(x,0,.023),'base',.002)
+        screw('MountBolt',(x,-.008,.004))
+    cylinder('Core',.009,.110,(0,0,.023),'ceramic','x')
+    # Fine silver-grey enamel winding; the top arc is scraped for the wiper shoe.
+    paths={'enamel':[],'bare_wire':[]}
+    turns=145;steps=24
+    for turn in range(turns):
         for segment in range(steps):
-            a = segment*math.tau/steps
-            b = (segment+1)*math.tau/steps
-            pair = []
+            a=segment*math.tau/steps;b=(segment+1)*math.tau/steps
+            pair=[]
             for angle in [a,b]:
-                t = (turn+angle/math.tau)/58
-                pair.append((-.093+t*.186,.0248*math.cos(angle),.048+.0248*math.sin(angle)))
-            destination = bare_points if math.pi*.375 <= (a+b)/2 <= math.pi*.625 else coated_points
-            destination.append(pair)
-    for name, paths, mat in [('EnamelWinding',coated_points,'enamel'),('BareContactTrack',bare_points,'bare_wire')]:
-        curve = bpy.data.curves.new(name,'CURVE')
-        curve.dimensions='3D'; curve.bevel_depth=.0012; curve.bevel_resolution=1
-        for pair in paths:
-            spline=curve.splines.new('POLY'); spline.points.add(1)
+                t=(turn+angle/math.tau)/turns
+                pair.append((-.052+t*.104,.0095*math.cos(angle),.023+.0095*math.sin(angle)))
+            key='bare_wire' if math.pi*.375<=(a+b)/2<=math.pi*.625 else 'enamel'
+            paths[key].append(pair)
+    for key,pairs in paths.items():
+        curve=bpy.data.curves.new(key,'CURVE');curve.dimensions='3D';curve.bevel_depth=.00032;curve.bevel_resolution=1
+        for pair in pairs:
+            spline=curve.splines.new('POLY');spline.points.add(1)
             for point,co in zip(spline.points,pair):point.co=(*co,1)
-        obj=bpy.data.objects.new(name,curve);bpy.context.collection.objects.link(obj)
-        finish(obj,name,mat)
-        bpy.context.view_layer.objects.active=obj;obj.select_set(True)
-        bpy.ops.object.convert(target='MESH')
-    for x in [-.10,.10]:
-        cylinder('EndCap',.027,.006,(x,0,.048),'silver','x')
-    cylinder('SliderRail',.005,.234,(0,0,.110),'silver','x')
-    slider=empty('Slider',(0,0,.110))
-    box('SliderCarriage',(.021,.020,.016),(0,0,.001),'silver',.001,slider)
-    box('SliderGrip',(.028,.023,.013),(0,0,.014),'handle',.003,slider)
-    # Spring copper tongue bears on the exposed top of the coil.
-    box('WiperSpring',(.008,.006,.031),(0,0,-.020),'copper',.0005,slider)
-    box('ContactShoe',(.008,.010,.002),(0,0,-.035),'bare_wire',.0004,slider)
-    cylinder('CarriageScrew',.003,.002,(0,-.011,.002),'silver','y',slider)
-    line('ScrewSlot',(-.002,-.0125,.002),(.002,-.0125,.002),.0004,'dark',slider)
-    for x in [-.108,.108]:
-        for y in [-.025,.025]:
-            cylinder('FrameBolt',.003,.002,(x,y,.099),'silver')
-    for x in [-.115,.115]:
-        cylinder('RailBearing',.008,.012,(x,0,.110),'silver','x')
-    terminal('coil_left',(-.098,-.038,.015))
-    terminal('coil_right',(.098,-.038,.015))
-    terminal('rail_left',(-.108,.033,.106),'silver')
-    terminal('rail_right',(.108,.033,.106),'silver')
-    text('RheostatLabel','20 ohm  /  2 A',(0,-.025,.052),.010)
+        obj=bpy.data.objects.new(key,curve);bpy.context.collection.objects.link(obj);finish(obj,key,key)
+        bpy.context.view_layer.objects.active=obj;obj.select_set(True);bpy.ops.object.convert(target='MESH')
+    for x in [-.054,.054]:
+        cylinder('BrassBand',.010,.008,(x,0,.023),'brass','x')
+        terminal('coil_left' if x<0 else 'coil_right',(x,-.008,.023),'red' if x<0 else 'dark','y')
+    cylinder('SliderRail',.0022,.126,(0,0,.046),'silver','x')
+    for x in [-.059,.059]:cylinder('RailBearing',.004,.008,(x,0,.046),'silver','x')
+    terminal('rail_left',(-.057,0,.046),'red','-x');terminal('rail_right',(.057,0,.046),'dark','x')
+    slider=empty('Slider',(0,0,.046))
+    box('SliderCarriage',(.023,.018,.009),(0,0,.002),'base',.003,slider)
+    box('WiperHousing',(.012,.009,.019),(0,-.007,-.010),'base',.001,slider)
+    box('SpringTongue',(.006,.005,.012),(0,0,-.007),'brass',.0005,slider)
+    box('ContactShoe',(.006,.006,.001),(0,0,-.0135),'bare_wire',.0002,slider)
+    decal('SliderLabel',(.019,.013),(0,0,.0068),'rheostat_label',parent=slider)
+    screw('SliderScrew',(0,-.0095,.002),slider,'y')
 
 
 def meter(kind):
-    base(.18,.15,.022)
-    box('TerminalPanel',(.159,.060,.002),(0,-.042,.0232),'green',.001)
-    # Side profile is a trapezoid seated directly on the rectangular terminal base.
-    verts=[(x,y,z) for x in [-.09,.09] for y,z in [(-.014,.022),(.075,.022),(.075,.180),(.0196,.180)]]
-    faces=[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
-    mesh=bpy.data.meshes.new('TrapezoidCase');mesh.from_pydata(verts,[],faces)
-    obj=bpy.data.objects.new('TrapezoidCase',mesh);bpy.context.collection.objects.link(obj)
-    case = empty('CaseBody',(0,0,0))
-    finish(obj,'TrapezoidCase','base',case)
-    case_nodes=set(ROOT.children_recursive)
-    dial=empty('DialMount',(0,-.011,.0645))
-    box('DialBezel',(.169,.004,.148),(0,-.007,.135),'silver',.003)
-    box('DialFace',(.163,.0015,.141),(0,-.0097,.135),'white',.002)
-    centre=Vector((0,-.011,.104))
-    # Two engraved concentric scales; zero at left, maximum at right.
-    for scale,radius in enumerate([.064,.054]):
-        segments=30
-        for i in range(segments+1):
-            angle=math.radians(150-120*i/segments)
-            length=.007 if i%5==0 else .0035
-            a=centre+Vector((radius*math.cos(angle),0,radius*math.sin(angle)))
-            b=centre+Vector(((radius-length)*math.cos(angle),0,(radius-length)*math.sin(angle)))
-            line('Tick',a,b,.0003,'black',vertices=6)
-        points=[centre+Vector((radius*math.cos(math.radians(a)),0,radius*math.sin(math.radians(a)))) for a in range(30,151,2)]
-        tube('ScaleArc',points,.00025,'black')
-    outer=['0','1','2','3'] if kind=='ammeter' else ['0','5','10','15']
-    inner=['0','0.2','0.4','0.6'] if kind=='ammeter' else ['0','1','2','3']
-    for row,labels,r in [('Outer',outer,.077),('Inner',inner,.041)]:
-        for i,value in enumerate(labels):
-            a=math.radians(150-i*40)
-            text(row+'Number',value,(r*math.cos(a),-.0115,.104+r*math.sin(a)),.0085 if row=='Outer' else .0065)
-    text('Unit','A' if kind=='ammeter' else 'V',(0,-.012,.133),.019)
-    line('UnitUnderline',(-.006,-.012,.121),(.006,-.012,.121),.0004,'black')
-    box('MovingCoilHousing',(.049,.003,.028),(0,-.012,.084),'silver',.002)
-    pointer=empty('NeedlePivot',(0,-.015,.104))
-    line('Needle',(0,0,0),(-.060,0,.0346),.00065,'black',pointer)
-    cylinder('NeedleHub',.004,.002,(0,0,0),'black','y',pointer)
-    for x in [-.069,.069]:
-        cylinder('DialScrew',.003,.001,(x,-.012,.090),'silver','y')
-        line('ScrewSlot',(x-.002,-.0127,.090),(x+.002,-.0127,.090),.0003,'black')
-    # Move the entire face assembly together, including the independent pointer pivot.
-    for obj in list(ROOT.children):
-        if obj != dial and obj not in case_nodes:
-            obj.location -= dial.location
-            obj.parent = dial
-    dial.location=(0,-.016,.026)
-    dial.rotation_euler.x=-math.radians(12)
-    for key,x,mat in [('common',-.054,'silver'),('low',0,'red'),('high',.054,'red')]:
-        terminal(key,(x,-.039,.025),mat)
-    labels=['-','0.6','3'] if kind=='ammeter' else ['-','3','15']
-    for x,label in zip([-.054,0,.054],labels):
-        text('RangeLabel',label,(x,-.0754,.012),.008,'white')
-    text('ClassLabel','DC  /  CLASS 2.5',(0,-.001,.028),.0045,plane='top')
+    base(.095,.13,.010)
+    # 20-degree slope, back aligned with the rear edge of the rectangular base.
+    back=.065;bottom=.010;top=.094;front=-.020;top_front=front+(top-bottom)*math.tan(math.radians(20))
+    verts=[(x,y,z) for x in [-.0475,.0475] for y,z in [(front,bottom),(back,bottom),(back,top),(top_front,top)]]
+    mesh=bpy.data.meshes.new('TrapezoidCase');mesh.from_pydata(verts,[],[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+    obj=bpy.data.objects.new('Case',mesh);bpy.context.collection.objects.link(obj)
+    case=empty('CaseBody');finish(obj,'Case','base',case)
+    bevel=obj.modifiers.new('MouldedCorners','BEVEL');bevel.width=.0008;bevel.segments=3
+    bpy.context.view_layer.objects.active=obj;bpy.ops.object.modifier_apply(modifier=bevel.name)
+    dial=empty('DialMount',(0,-.022,.015));dial.rotation_euler.x=-math.radians(20)
+    box('FaceSeat',(.090,.003,.081),(0,.001,.0395),'base',.001,dial)
+    decal('PrintedScale',(.086,.077),(0,-.001,.0395),kind+'_dial','front',dial)
+    # Thin chrome rim and transparent cover, no opaque slab over the scale.
+    for x in [-.045,.045]:box('BezelSide',(.0015,.002,.082),(x,-.003,.0395),'silver',.0004,dial)
+    for z in [-.001,.080]:box('BezelEdge',(.091,.002,.0015),(0,-.003,z),'silver',.0004,dial)
+    cover=empty('TransparentCover',(0,0,0),dial)
+    decal('CoverGlass',(.089,.080),(0,-.0048,.0395),'cover','front',cover)
+    for x in [-.045,.045]:
+        for z in [.002,.076]:box('CoverClip',(.0018,.002,.004),(x,-.004,z),'cover',.0004,cover)
+    pointer=empty('NeedlePivot',(0,-.004,.015),dial)
+    angle=math.radians(112)
+    line('PointerBody',(0,0,0),(.033*math.cos(angle),0,.033*math.sin(angle)),.00018,'silver',pointer)
+    line('RedTip',(.023*math.cos(angle),0,.023*math.sin(angle)),(.038*math.cos(angle),0,.038*math.sin(angle)),.00021,'pointer',pointer)
+    cylinder('NeedleHub',.0022,.001,(0,0,0),'brass','y',pointer)
+    # Moulded prismatic mechanism window, individual ribs and mechanical zero adjuster.
+    box('MechanismBacking',(.025,.0006,.014),(0,-.0022,.010),'silver',.0005,dial)
+    for i in range(25):
+        box('PrismRib',(.0004,.0012,.013),(-.012+i*.001,-.004,.010),'cover',.0001,dial)
+    cylinder('ZeroAdjuster',.0022,.0015,(0,-.0052,.006),'dark','y',dial)
+    line('AdjustSlot',(-.0005,-.0061,.0045),(.0005,-.0061,.0075),.00018,'silver',dial)
+    for x in [-.037,.037]:screw('FaceScrew',(x,-.004,.012),dial,'y')
+    decal('RangePlate',(.087,.032),(0,-.044,.0105),kind+'_plate')
+    for key,x,mat in [('common',-.030,'dark'),('low',0,'red'),('high',.030,'red')]:terminal(key,(x,-.038,.011),mat)
 
 
 SPECS = {
-    'supply':(.235,.085,.067,supply),
-    'supply_1':(.137,.085,.067,lambda:supply(1)),
-    'supply_3':(.333,.085,.067,lambda:supply(3)),
-    'supply_4':(.431,.085,.067,lambda:supply(4)),
-    'bulb':(.135,.085,.135,bulb),
-    'switch':(.17,.095,.125,switch),
-    'resistor':(.165,.074,.074,resistor),
-    'rheostat':(.25,.13,.13,rheostat),
-    'ammeter':(.18,.15,.214,lambda:meter('ammeter')),
-    'voltmeter':(.18,.15,.214,lambda:meter('voltmeter')),
+    'supply':(.180,.048,.043,supply),
+    'supply_1':(.090,.048,.043,lambda:supply(1)),
+    'supply_3':(.270,.048,.043,lambda:supply(3)),
+    'supply_4':(.360,.048,.043,lambda:supply(4)),
+    'bulb':(.090,.035,.053,bulb),
+    'switch':(.090,.035,.060,switch),
+    'resistor':(.100,.040,.040,resistor),
+    'rheostat':(.154,.060,.055,rheostat),
+    'ammeter':(.095,.130,.098,lambda:meter('ammeter')),
+    'voltmeter':(.095,.130,.098,lambda:meter('voltmeter')),
 }
 
 
@@ -401,6 +435,7 @@ def consolidate(root):
         bpy.ops.object.select_all(action='DESELECT')
         for o in objects:o.select_set(True)
         bpy.context.view_layer.objects.active=objects[0]
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
         if len(objects)>1:bpy.ops.object.join()
         objects[0].name=parent+'__'+mat
 
@@ -409,7 +444,7 @@ for KIND,(width,depth,height,builder) in SPECS.items():
     ROOT=bpy.data.objects.new(KIND,None)
     bpy.context.collection.objects.link(ROOT)
     ROOT['units']='metres'
-    ROOT['reference']='textbook_1_2_3_pdf'
+    ROOT['reference']='user_product_photographs_2026_10_08'
     TERMINALS={}
     builder()
     consolidate(ROOT)
@@ -424,17 +459,18 @@ for KIND,(width,depth,height,builder) in SPECS.items():
             o.data.calc_loop_triangles()
             triangles+=len(o.data.loop_triangles)
     bpy.ops.export_scene.gltf(filepath=str(OUTPUT/(KIND+'.glb')),export_format='GLB',use_selection=True,
-        export_yup=True,export_extras=True,export_materials='EXPORT',export_animations=False)
+        export_yup=True,export_extras=True,export_texcoords=True,export_materials='EXPORT',export_animations=False)
     MANIFEST[KIND]={'footprint':[width,depth],'height':height,'terminals':TERMINALS,
         'triangles':triangles,'mesh_count':sum(o.type=='MESH' for o in objects),
         'moving_parts':[o.name for o in objects if any(s in o.name for s in ['KnifePivot','Slider','NeedlePivot']) and o.type=='EMPTY']}
     print('MODEL',KIND,MANIFEST[KIND])
     # Arrange editable sources on a gallery grid after local-origin export.
     index=list(SPECS).index(KIND)
-    ROOT.location=(index%4*.34,index//4*.32,0)
+    ROOT.location=(index%4*.48,index//4*.32,0)
 
 (OUTPUT/'manifest.json').write_text(json.dumps(MANIFEST,indent=2)+'\n')
 source = OUTPUT.parents[1] / 'tools/model_sources'
 source.mkdir(parents=True, exist_ok=True)
 (source / '.gdignore').touch()
+bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(source/'equipment_library.blend'))

@@ -17,3 +17,5 @@ __pycache__/
 # Blender backup files; retain the editable .blend source.
 *.blend1
 *.blend2
+
+/references/product_photos/

@@ -1,6 +1,6 @@
 # 第三方资源与工具
 
-全部运行资产在仓库中，不通过 CDN 或运行时下载。实验台、主题及七类教材参考器材模型均为本项目原创内容；模型没有抽取教材图片或外部纹理。
+全部运行资产在仓库中，不通过 CDN 或运行时下载。实验台、主题及七类实物参考器材模型均为本项目原创内容；模型没有抽取教材图片或外部纹理。
 
 | 内容 | 固定版本 / 来源 | 许可证与范围 |
 | --- | --- | --- |
@@ -14,3 +14,7 @@
 Blender MCP 本阶段未安装、未引用代码或第三方素材；配置评估链接与后续流程在 docs/TOOLCHAIN.md。未来模型、材质、纹理、声音应分别登记实际来源和许可，禁止把工具自身开源许可当成生成素材的许可。
 
 用户提供教材摘页 1.pdf / 2.pdf / 3.pdf 仅用于内部外观参考，权利信息未提供；原文件保持在根目录并忽略提交，不随产品分发。图号与建模约束见 docs/EQUIPMENT_REFERENCES.md。
+
+Pillow 11.3.0（https://pypi.org/project/pillow/11.3.0/ ，MIT-CMU）仅用于自编高清纹理生成脚本，固定在 tools/model-requirements.txt，未 vendored 库代码，不进入运行时。生成贴图使用项目已有 Noto Sans SC（OFL）与原创绘制。
+
+用户本轮提供的十张商家商品图仅内部建模参考，来源 hash 在 docs/product_reference_manifest.json；原图保存在忽略且 .gdignore 隔离的 references/product_photos，不进入 Git 或发行包。产品贴图均重绘，品牌包装使用原创 VirtualLab 标记。

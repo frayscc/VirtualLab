@@ -21,6 +21,15 @@ func _ready() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("c4d9e7")
 	environment.ambient_light_energy = 0.4
+	var studio_sky: Sky = Sky.new()
+	var sky_material: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("bec8d0")
+	sky_material.sky_horizon_color = Color("e1e3e4")
+	sky_material.ground_bottom_color = Color("697782")
+	sky_material.ground_horizon_color = Color("b8c0c6")
+	studio_sky.sky_material = sky_material
+	environment.sky = studio_sky
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment_node.environment = environment
 	add_child(environment_node)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
