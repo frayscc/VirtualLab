@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Offline, bounded verification. Fail on engine diagnostics, not only exit codes."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / '.agents/skills/godot'
+ARTIFACTS = ROOT / 'artifacts'
+ANSI = re.compile(r'\x1b\[[0-9;]*m')
+DIAGNOSTIC = re.compile(r'^(?:SCRIPT ERROR:|ERROR:|WARNING:|Parse Error:)', re.M)
+
+
+def run(name, command, json_result=False):
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
+    log = ANSI.sub('', result.stdout + '\n' + result.stderr)
+    (ARTIFACTS / (name + '.log')).write_text(log, encoding='utf-8')
+    if result.returncode or DIAGNOSTIC.search(log):
+        raise RuntimeError(f'{name} failed; see artifacts/{name}.log\n{log[-4000:]}')
+    if json_result and not json.loads(result.stdout)['ok']:
+        raise RuntimeError(f'{name} reports ok=false; see artifacts/{name}.log')
+    print(f'PASS {name}')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--godot', default=os.environ.get('GODOT_BIN') or shutil.which('godot'))
+    args = parser.parse_args()
+    godot = args.godot
+    if not godot:
+        local = ROOT / '.tools/bin/godot'
+        godot = str(local) if local.exists() else None
+    if not godot:
+        parser.error('Godot missing: pass --godot /path/to/Godot-4.7.2 or set GODOT_BIN')
+    godot = str(Path(godot).resolve())
+    ARTIFACTS.mkdir(exist_ok=True)
+    version = subprocess.check_output([godot, '--version'], text=True).strip()
+    if not version.startswith('4.7.2.stable'):
+        raise RuntimeError(f'Expected Godot 4.7.2 Stable; got {version}')
+    print(version)
+    run('import', [godot, '--headless', '--path', str(ROOT), '--editor', '--import', '--quit'])
+    run('lint', [sys.executable, str(SKILL / 'scripts/debug/lint_project.py'), str(ROOT)], True)
+    validator = [sys.executable, str(SKILL / 'scripts/debug/validate_project.py'), str(ROOT),
+                 '--godot-bin', godot, '--warnings-as-errors']
+    # GUT's editor-loader template is resolved by its own loader, not by scene.instantiate().
+    # Compile/load every dependency; fully instantiate all first-party production scenes.
+    run('validate_all', validator + ['--no-instantiate'], True)
+    run('validate_scenes', validator + ['--project-subpath', 'res://scenes'], True)
+    junit = ARTIFACTS / 'gut.xml'
+    junit.unlink(missing_ok=True)
+    run('gut', [godot, '--headless', '--path', str(ROOT), '--script',
+                'res://addons/gut/gut_cmdln.gd', '-gexit'])
+    root = ET.parse(junit).getroot()
+    cases = root.findall('.//testcase')
+    if len(cases) < 12 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+        raise RuntimeError('GUT report is incomplete, failed, or skipped')
+    print(f'PASS GUT assertions: {len(cases)} tests')
+    run('runtime', [godot, '--headless', '--debug', '--path', str(ROOT), '--quit-after', '120'])
+    print('All Phase 0 automated checks passed. GUI acceptance is a separate step.')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (RuntimeError, subprocess.SubprocessError, OSError, ET.ParseError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)

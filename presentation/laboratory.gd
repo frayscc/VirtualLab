@@ -1,0 +1,202 @@
+extends Control
+## Composition root. UI mutates the domain through LabSession, never the 3D views.
+var session: LabSession = LabSession.new()
+var world: LabWorld
+var viewport_container: SubViewportContainer
+var subviewport: SubViewport
+var properties: Label
+var counter: Label
+var status: Label
+var rotate_left: Button
+var rotate_right: Button
+var delete_button: Button
+var reset_dialog: ConfirmationDialog
+
+func _ready() -> void:
+	theme = load("res://assets/classroom_theme.tres")
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	build_ui()
+	session.selection_changed.connect(_refresh_properties)
+	session.equipment_changed.connect(_on_equipment_changed)
+	session.equipment_added.connect(_on_equipment_added)
+	session.equipment_removed.connect(_on_equipment_removed)
+	_refresh_properties("")
+
+func build_ui() -> void:
+	var background: ColorRect = ColorRect.new()
+	background.color = Color("101f2a")
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var margin: MarginContainer = MarginContainer.new()
+	margin.name = "LayoutMargin"
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	add_child(margin)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.name = "Layout"
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var toolbar: HBoxContainer = HBoxContainer.new()
+	toolbar.name = "Toolbar"
+	toolbar.custom_minimum_size.y = 52
+	column.add_child(toolbar)
+	var title: Label = label("VirtualLab  /  电学实验室", 24)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar.add_child(title)
+	toolbar.add_child(label("PHASE 0 · 交互基础", 14))
+	button(toolbar, "恢复视角", _reset_camera, "ResetCamera").size_flags_horizontal = Control.SIZE_FILL
+	button(toolbar, "清空实验台", _request_reset, "ResetTable").size_flags_horizontal = Control.SIZE_FILL
+	var workspace: HBoxContainer = HBoxContainer.new()
+	workspace.name = "WorkspaceRow"
+	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	workspace.add_theme_constant_override("separation", 12)
+	column.add_child(workspace)
+	var library: VBoxContainer = panel(workspace, 190)
+	library.add_child(label("器材库", 20))
+	library.add_child(label("点击添加到实验台", 14))
+	var library_scroll: ScrollContainer = ScrollContainer.new()
+	library_scroll.custom_minimum_size.y = 328
+	library_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	library.add_child(library_scroll)
+	var equipment_list: VBoxContainer = VBoxContainer.new()
+	equipment_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	library_scroll.add_child(equipment_list)
+	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
+		button(equipment_list, "+  " + definition.display_name, _add_equipment.bind(definition), "Add_" + str(definition.kind))
+	library.add_child(label("几何占位模型\n电路与接线将在后续阶段开放", 13))
+	var centre: VBoxContainer = VBoxContainer.new()
+	centre.name = "ViewColumn"
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	workspace.add_child(centre)
+	var viewport_header: HBoxContainer = HBoxContainer.new()
+	centre.add_child(viewport_header)
+	var caption: Label = label("实验台  1.8 × 1.0 m", 15)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	viewport_header.add_child(caption)
+	counter = label("0 / 40 件", 14)
+	viewport_header.add_child(counter)
+	viewport_container = SubViewportContainer.new()
+	viewport_container.name = "Workspace"
+	viewport_container.stretch = true
+	viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	viewport_container.custom_minimum_size = Vector2(340, 300)
+	centre.add_child(viewport_container)
+	subviewport = SubViewport.new()
+	subviewport.name = "LabViewport"
+	subviewport.size = Vector2i(700, 600)
+	subviewport.own_world_3d = true
+	subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport_container.add_child(subviewport)
+	world = LabWorld.new()
+	world.name = "World"
+	subviewport.add_child(world)
+	world.bind_session(session)
+	get_window().focus_exited.connect(world.cancel_interaction)
+	centre.add_child(label("左键拖动器材  ·  右键旋转视角  ·  中键平移  ·  滚轮缩放", 13))
+	var inspector: VBoxContainer = panel(workspace, 222)
+	inspector.add_child(label("器材属性", 20))
+	properties = label("", 14)
+	properties.custom_minimum_size = Vector2(198, 230)
+	properties.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspector.add_child(properties)
+	var rotate_row: HBoxContainer = HBoxContainer.new()
+	inspector.add_child(rotate_row)
+	rotate_left = button(rotate_row, "↶ 15°", _rotate.bind(-PI / 12.0), "RotateLeft")
+	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
+	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
+	inspector.add_child(label("R  旋转 15°\nDelete  删除\nEsc  取消选择\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
+	status = label("准备就绪 · 从左侧添加器材开始。", 14)
+	column.add_child(status)
+	reset_dialog = ConfirmationDialog.new()
+	reset_dialog.title = "清空实验台"
+	reset_dialog.dialog_text = "删除当前所有器材？本阶段尚未提供撤销。"
+	reset_dialog.ok_button_text = "清空"
+	reset_dialog.cancel_button_text = "取消"
+	reset_dialog.confirmed.connect(session.reset)
+	add_child(reset_dialog)
+
+func label(text: String, font_size: int) -> Label:
+	var result: Label = Label.new()
+	result.text = text
+	result.add_theme_font_size_override("font_size", font_size)
+	return result
+
+func button(parent: Node, text: String, callback: Callable, node_name: String) -> Button:
+	var result: Button = Button.new()
+	result.name = node_name
+	result.text = text
+	result.custom_minimum_size.y = 40
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Keep 3D keyboard shortcuts usable after clicking toolbar/library controls.
+	result.focus_mode = Control.FOCUS_NONE
+	result.pressed.connect(callback)
+	parent.add_child(result)
+	return result
+
+func panel(parent: Node, width: float) -> VBoxContainer:
+	var background: PanelContainer = PanelContainer.new()
+	background.custom_minimum_size.x = width
+	parent.add_child(background)
+	var margin: MarginContainer = MarginContainer.new()
+	for side: String in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	background.add_child(margin)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(scroll)
+	var contents: VBoxContainer = VBoxContainer.new()
+	contents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contents.add_theme_constant_override("separation", 12)
+	scroll.add_child(contents)
+	return contents
+
+func _add_equipment(definition: EquipmentDefinition) -> void:
+	if session.add_equipment(definition) == null:
+		status.text = "已达到 40 件器材上限，请删除一些器材。"
+
+func _rotate(radians: float) -> void:
+	session.rotate_equipment(session.selected_id, radians)
+
+func _delete_selected() -> void:
+	session.remove_equipment(session.selected_id)
+
+func _reset_camera() -> void:
+	world.rig.reset_view()
+
+func _request_reset() -> void:
+	reset_dialog.popup_centered(Vector2i(380, 160))
+
+func _on_equipment_changed(item: EquipmentState) -> void:
+	if item.id == session.selected_id:
+		_refresh_properties(item.id)
+
+func _on_equipment_added(_item: EquipmentState) -> void:
+	counter.text = "%d / 40 件" % session.equipment.size()
+	status.text = "器材已添加 · 左键拖动摆放，R 旋转，Delete 删除。"
+
+func _on_equipment_removed(_id: String) -> void:
+	counter.text = "%d / 40 件" % session.equipment.size()
+	status.text = "器材已移除。"
+
+func _refresh_properties(id: String) -> void:
+	var selected: bool = session.equipment.has(id)
+	rotate_left.disabled = not selected
+	rotate_right.disabled = not selected
+	delete_button.disabled = not selected
+	if not selected:
+		properties.text = "未选择器材\n\n点击实验台上的器材，\n查看位置并调整方向。"
+		return
+	var item: EquipmentState = session.equipment[id]
+	properties.text = "%s\n\n位置 X  %.3f m\n位置 Z  %.3f m\n旋转     %.0f°\n\n尺寸     %.0f × %.0f cm\n\n实例 ID\n%s" % [
+		item.definition.display_name, item.position.x, item.position.z, rad_to_deg(item.yaw),
+		item.definition.footprint.x * 100, item.definition.footprint.y * 100, item.id]
+
+func _input(event: InputEvent) -> void:
+	if world != null and event is InputEventMouseButton:
+		var button_event: InputEventMouseButton = event
+		if not button_event.pressed:
+			world.cancel_interaction(button_event.button_index)

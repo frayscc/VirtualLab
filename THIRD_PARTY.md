@@ -1,0 +1,16 @@
+# 第三方资源与工具
+
+全部运行资产在仓库中，不通过 CDN 或运行时下载。几何模型与主题为本项目原创占位内容，不含教学精细器材模型。
+
+| 内容 | 固定版本 / 来源 | 许可证与范围 |
+| --- | --- | --- |
+| Godot Skill | https://github.com/haxqer/godot-skill ，`skill/godot/`（安装日 2026-10-08；源码 commit 见 docs/TOOLCHAIN.md） | MIT，`.agents/skills/godot/LICENSE`；仅开发工具，`.gdignore` 隔离 |
+| GUT | https://github.com/bitwes/Gut/releases/tag/v9.7.1 | MIT，`addons/gut/LICENSE.md`；vendored addon 未修改；其字体许可证随 fonts 目录保留 |
+| Noto Sans SC variable font | https://github.com/google/fonts/tree/main/ofl/notosanssc | SIL OFL 1.1，`assets/fonts/OFL.txt`；中文字体随离线产品提供，不依赖系统字体 |
+| Godot 4.7.2 | https://github.com/godotengine/godot/releases/tag/4.7.2-stable | MIT；引擎安装在仓库外，发行时保留官方引擎版权及组件声明 |
+| gda 0.23.0 | https://github.com/aigengame/godot-agent | MIT；仅 `.tools` 隔离开发环境，不进入运行时；包依赖固定快照见 tools/gda-requirements.txt |
+| Blender 5.2.2 LTS | https://www.blender.org/ | GPL；本机现有外部建模工具，Phase 0 未制作/引用它的输出 |
+
+Blender MCP 本阶段未安装、未引用代码或第三方素材；配置评估链接与后续流程在 docs/TOOLCHAIN.md。未来模型、材质、纹理、声音应分别登记实际来源和许可，禁止把工具自身开源许可当成生成素材的许可。
+
+用户提供教材摘页 1.pdf / 2.pdf / 3.pdf 仅用于内部外观参考，权利信息未提供；原文件保持在根目录并忽略提交，不随产品分发。图号与建模约束见 docs/EQUIPMENT_REFERENCES.md。

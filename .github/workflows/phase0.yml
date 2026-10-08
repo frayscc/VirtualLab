@@ -1,0 +1,35 @@
+name: Phase 0 checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Download official Godot 4.7.2
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 3 https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/SHA512-SUMS.txt"
+          python - <<'PYTHON'
+          import hashlib, os
+          from pathlib import Path
+          folder = Path(os.environ['RUNNER_TEMP'])
+          rows = (folder / 'SHA512-SUMS.txt').read_text().splitlines()
+          expected = next(row.split()[0] for row in rows if row.endswith('Godot_v4.7.2-stable_linux.x86_64.zip'))
+          assert hashlib.sha512((folder / 'godot.zip').read_bytes()).hexdigest() == expected
+          PYTHON
+          unzip "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+      - name: Import, compile, test, and boot
+        run: python tools/verify.py --godot "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0-verification
+          path: artifacts/

@@ -1,0 +1,15 @@
+.godot/
+.tools/
+artifacts/
+build/
+*.log
+*.tmp
+.DS_Store
+__pycache__/
+.gda/
+.gda-*/
+
+# User-supplied textbook references: local review only, not redistribution.
+/1.pdf
+/2.pdf
+/3.pdf

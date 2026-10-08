@@ -1,0 +1,7 @@
+# Keep third-party formatting intact; enforce whitespace checks on our own code.
+.agents/skills/godot/** -whitespace
+addons/gut/** -whitespace
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.sh text eol=lf

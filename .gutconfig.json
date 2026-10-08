@@ -1,0 +1,7 @@
+{
+  "dirs": ["res://tests/unit", "res://tests/integration"],
+  "include_subdirs": true,
+  "should_exit": true,
+  "log_level": 1,
+  "junit_xml_file": "artifacts/gut.xml"
+}

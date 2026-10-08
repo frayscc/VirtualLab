@@ -1,0 +1,16 @@
+# VirtualLab 开发约束
+
+当前仅 Phase 0。每一阶段提交、更新 CHANGELOG 与验收报告，等待用户明确验收后再推进；不要自动开发 MNA、自由接线或存档。
+
+- Godot 4.7.2 Stable，GDScript 优先明确类型；Compatibility 必须可运行。
+- 涉及 Godot 时先读 `.agents/skills/godot/SKILL.md`，根据任务加载相关参考。Skill 是外部开发工具，`.agents/.gdignore` 防止其模板被工程编译。
+- Core 不依赖具体物理模块，Presentation 不写电路公式；求解器不得依赖场景。遵循 `docs/ARCHITECTURE.md`。
+- 米制、+Y 向上、器材原点落在桌面。ID 不得依赖 NodePath、坐标或帧号。
+- 新核心行为需有 GUT 真值/不变量断言。修改后运行 `python3 tools/verify.py --godot <4.7.2可执行文件>`，检查日志；未运行的检查不能宣称通过。
+- GUI 改动启动可见窗口，实测鼠标/键盘并截图；真人课堂验收另列，不能以 headless 成功替代。
+- 第三方固定版本与来源、保留许可证，更新 THIRD_PARTY.md；禁止 CDN、运行时网络下载及未授权素材。
+- 不提交 `.godot`、`.tools`、临时日志/构建缓存、gda harness。gda daemon 验证后 stop + uninstall。
+- Windows 导出、核显性能与离线便携程序在 Phase 5 验收，不得提前声称通过。
+- 项目 Skills 依 Skill Creator 流程按实际阶段完善，规划见 docs/TOOLCHAIN.md；不提交空壳 Skill。
+
+器材外观必须参照根目录 1.pdf / 2.pdf / 3.pdf，已视觉检查，要求见 docs/EQUIPMENT_REFERENCES.md；未经用户更改不可替换成任意风格。参考图未给实测尺寸，须另行校核。
