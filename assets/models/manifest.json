@@ -1,0 +1,184 @@
+{
+  "supply": {
+    "footprint": [
+      0.235,
+      0.085
+    ],
+    "height": 0.067,
+    "terminals": {
+      "negative": [
+        -0.101,
+        0.0326,
+        0.029
+      ],
+      "positive": [
+        0.101,
+        0.0326,
+        0.029
+      ]
+    },
+    "triangles": 3576,
+    "mesh_count": 9,
+    "moving_parts": []
+  },
+  "bulb": {
+    "footprint": [
+      0.135,
+      0.085
+    ],
+    "height": 0.135,
+    "terminals": {
+      "left": [
+        -0.047,
+        0.0326,
+        0.006
+      ],
+      "right": [
+        0.047,
+        0.0326,
+        0.006
+      ]
+    },
+    "triangles": 16132,
+    "mesh_count": 10,
+    "moving_parts": []
+  },
+  "switch": {
+    "footprint": [
+      0.17,
+      0.095
+    ],
+    "height": 0.125,
+    "terminals": {
+      "left": [
+        -0.065,
+        0.0326,
+        0.026
+      ],
+      "right": [
+        0.058,
+        0.0326,
+        0.026
+      ]
+    },
+    "triangles": 2762,
+    "mesh_count": 11,
+    "moving_parts": [
+      "switch__KnifePivot"
+    ]
+  },
+  "resistor": {
+    "footprint": [
+      0.165,
+      0.074
+    ],
+    "height": 0.074,
+    "terminals": {
+      "left": [
+        -0.063,
+        0.0716,
+        -0.0
+      ],
+      "right": [
+        0.063,
+        0.0716,
+        -0.0
+      ]
+    },
+    "triangles": 7814,
+    "mesh_count": 6,
+    "moving_parts": []
+  },
+  "rheostat": {
+    "footprint": [
+      0.25,
+      0.13
+    ],
+    "height": 0.13,
+    "terminals": {
+      "coil_left": [
+        -0.098,
+        0.0346,
+        0.038
+      ],
+      "coil_right": [
+        0.098,
+        0.0346,
+        0.038
+      ],
+      "rail_left": [
+        -0.108,
+        0.1256,
+        -0.033
+      ],
+      "rail_right": [
+        0.108,
+        0.1256,
+        -0.033
+      ]
+    },
+    "triangles": 12947,
+    "mesh_count": 12,
+    "moving_parts": [
+      "rheostat__Slider"
+    ]
+  },
+  "ammeter": {
+    "footprint": [
+      0.18,
+      0.15
+    ],
+    "height": 0.214,
+    "terminals": {
+      "common": [
+        -0.054,
+        0.0446,
+        0.039
+      ],
+      "low": [
+        0.0,
+        0.0446,
+        0.039
+      ],
+      "high": [
+        0.054,
+        0.0446,
+        0.039
+      ]
+    },
+    "triangles": 7196,
+    "mesh_count": 12,
+    "moving_parts": [
+      "ammeter__NeedlePivot"
+    ]
+  },
+  "voltmeter": {
+    "footprint": [
+      0.18,
+      0.15
+    ],
+    "height": 0.214,
+    "terminals": {
+      "common": [
+        -0.054,
+        0.0446,
+        0.039
+      ],
+      "low": [
+        0.0,
+        0.0446,
+        0.039
+      ],
+      "high": [
+        0.054,
+        0.0446,
+        0.039
+      ]
+    },
+    "triangles": 7000,
+    "mesh_count": 12,
+    "moving_parts": [
+      "voltmeter__NeedlePivot"
+    ]
+  }
+}

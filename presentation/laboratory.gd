@@ -65,7 +65,7 @@ func build_ui() -> void:
 	library_scroll.add_child(equipment_list)
 	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
 		button(equipment_list, "+  " + definition.display_name, _add_equipment.bind(definition), "Add_" + str(definition.kind))
-	library.add_child(label("几何占位模型\n电路与接线将在后续阶段开放", 13))
+	library.add_child(label("教材参考模型\n电路与接线将在后续阶段开放", 13))
 	var centre: VBoxContainer = VBoxContainer.new()
 	centre.name = "ViewColumn"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -88,6 +88,7 @@ func build_ui() -> void:
 	subviewport.name = "LabViewport"
 	subviewport.size = Vector2i(700, 600)
 	subviewport.own_world_3d = true
+	subviewport.msaa_3d = Viewport.MSAA_4X
 	subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport_container.add_child(subviewport)
 	world = LabWorld.new()
@@ -106,6 +107,7 @@ func build_ui() -> void:
 	inspector.add_child(rotate_row)
 	rotate_left = button(rotate_row, "↶ 15°", _rotate.bind(-PI / 12.0), "RotateLeft")
 	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
+	button(inspector, "近看器材", _inspect_selected, "InspectEquipment")
 	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
 	inspector.add_child(label("R  旋转 15°\nDelete  删除\nEsc  取消选择\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
 	status = label("准备就绪 · 从左侧添加器材开始。", 14)
@@ -200,3 +202,14 @@ func _input(event: InputEvent) -> void:
 		var button_event: InputEventMouseButton = event
 		if not button_event.pressed:
 			world.cancel_interaction(button_event.button_index)
+
+func _inspect_selected() -> void:
+	if not session.equipment.has(session.selected_id):
+		status.text = "请先选择一件器材。"
+		return
+	var item: EquipmentState = session.equipment[session.selected_id]
+	world.rig.target = item.position + Vector3(0, item.definition.height * 0.5, 0)
+	world.rig.distance = 0.65
+	world.rig.azimuth = 0.18
+	world.rig.elevation = 0.50
+	world.rig.update_pose()

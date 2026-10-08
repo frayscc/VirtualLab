@@ -20,12 +20,12 @@ func _ready() -> void:
 	environment.background_color = Color("1c303b")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("c4d9e7")
-	environment.ambient_light_energy = 0.65
+	environment.ambient_light_energy = 0.4
 	environment_node.environment = environment
 	add_child(environment_node)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55, -30, 0)
-	light.light_energy = 1.1
+	light.light_energy = 0.85
 	light.shadow_enabled = true
 	add_child(light)
 

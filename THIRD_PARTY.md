@@ -1,6 +1,6 @@
 # 第三方资源与工具
 
-全部运行资产在仓库中，不通过 CDN 或运行时下载。几何模型与主题为本项目原创占位内容，不含教学精细器材模型。
+全部运行资产在仓库中，不通过 CDN 或运行时下载。实验台、主题及七类教材参考器材模型均为本项目原创内容；模型没有抽取教材图片或外部纹理。
 
 | 内容 | 固定版本 / 来源 | 许可证与范围 |
 | --- | --- | --- |
@@ -9,7 +9,7 @@
 | Noto Sans SC variable font | https://github.com/google/fonts/tree/main/ofl/notosanssc | SIL OFL 1.1，`assets/fonts/OFL.txt`；中文字体随离线产品提供，不依赖系统字体 |
 | Godot 4.7.2 | https://github.com/godotengine/godot/releases/tag/4.7.2-stable | MIT；引擎安装在仓库外，发行时保留官方引擎版权及组件声明 |
 | gda 0.23.0 | https://github.com/aigengame/godot-agent | MIT；仅 `.tools` 隔离开发环境，不进入运行时；包依赖固定快照见 tools/gda-requirements.txt |
-| Blender 5.2.2 LTS | https://www.blender.org/ | GPL；本机现有外部建模工具，Phase 0 未制作/引用它的输出 |
+| Blender 5.2.2 LTS | https://www.blender.org/ | GPL；本机现有外部建模工具；追加模型工作通过自编 Python 生成 GLB 与可编辑 .blend，字母/数字以内置 Bfont 转换网格，不复制外部字体文件 |
 
 Blender MCP 本阶段未安装、未引用代码或第三方素材；配置评估链接与后续流程在 docs/TOOLCHAIN.md。未来模型、材质、纹理、声音应分别登记实际来源和许可，禁止把工具自身开源许可当成生成素材的许可。
 

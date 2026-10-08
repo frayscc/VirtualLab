@@ -58,11 +58,11 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'])
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 12 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 19 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     print(f'PASS GUT assertions: {len(cases)} tests')
     run('runtime', [godot, '--headless', '--debug', '--path', str(ROOT), '--quit-after', '120'])
-    print('All Phase 0 automated checks passed. GUI acceptance is a separate step.')
+    print('All project automated checks passed. GUI acceptance is a separate step.')
 
 
 if __name__ == '__main__':

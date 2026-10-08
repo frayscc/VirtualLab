@@ -13,3 +13,7 @@ __pycache__/
 /1.pdf
 /2.pdf
 /3.pdf
+
+# Blender backup files; retain the editable .blend source.
+*.blend1
+*.blend2
