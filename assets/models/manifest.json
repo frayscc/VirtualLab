@@ -17,7 +17,7 @@
         0.02
       ]
     },
-    "triangles": 11540,
+    "triangles": 12068,
     "mesh_count": 22,
     "moving_parts": []
   },
@@ -39,7 +39,7 @@
         0.02
       ]
     },
-    "triangles": 6772,
+    "triangles": 7036,
     "mesh_count": 13,
     "moving_parts": []
   },
@@ -61,7 +61,7 @@
         0.02
       ]
     },
-    "triangles": 16308,
+    "triangles": 17100,
     "mesh_count": 30,
     "moving_parts": []
   },
@@ -83,7 +83,7 @@
         0.02
       ]
     },
-    "triangles": 21076,
+    "triangles": 22132,
     "mesh_count": 38,
     "moving_parts": []
   },
@@ -119,16 +119,16 @@
       "left": [
         -0.022,
         0.0296,
-        0.01
+        -0.01
       ],
       "right": [
         0.029,
         0.0296,
-        0.01
+        -0.01
       ]
     },
     "triangles": 6632,
-    "mesh_count": 13,
+    "mesh_count": 14,
     "moving_parts": [
       "switch__KnifePivot"
     ]
@@ -151,8 +151,8 @@
         -0.0
       ]
     },
-    "triangles": 4810,
-    "mesh_count": 12,
+    "triangles": 5818,
+    "mesh_count": 15,
     "moving_parts": []
   },
   "rheostat": {
@@ -183,8 +183,8 @@
         -0.0
       ]
     },
-    "triangles": 52754,
-    "mesh_count": 27,
+    "triangles": 52782,
+    "mesh_count": 26,
     "moving_parts": [
       "rheostat__Slider"
     ]

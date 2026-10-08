@@ -38,5 +38,29 @@
   "10": {
     "file": "references/product_photos/10.png",
     "sha256": "038502a5eab9b47b2d96b2fa0233eb65619c21f14dc14aa8751ebf249ceec26a"
+  },
+  "11": {
+    "file": "references/product_photos/11.png",
+    "sha256": "2d2017f8fd9c92a81850cc12e0ca11e036a3bb21a6020a061e0f1957c221b390"
+  },
+  "12": {
+    "file": "references/product_photos/12.png",
+    "sha256": "72d2fd64846bfcf8b61b0cf859a2d897e7edbddca7fa4d2bea164c91d5bb23b1"
+  },
+  "13": {
+    "file": "references/product_photos/13.png",
+    "sha256": "7ac516216303e898494d13134a6c689b5fea5a89b613b926d5e25b32573b2c24"
+  },
+  "14": {
+    "file": "references/product_photos/14.png",
+    "sha256": "e4d889b2f5149ba44fb8f97ed67f15fc25d3d073e811ab949badccb61e2ca38e"
+  },
+  "15": {
+    "file": "references/product_photos/15.png",
+    "sha256": "61dbb01208e508cae4641fdd4c3b0862f9769bb189600d7ad54e53692da82893"
+  },
+  "16": {
+    "file": "references/product_photos/16.png",
+    "sha256": "00262e71e93a594a3682a0d396ac889d1e326595b4050ee6eaa95d720ca0a0fd"
   }
 }

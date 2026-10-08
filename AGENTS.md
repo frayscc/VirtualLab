@@ -14,3 +14,5 @@ Phase 0 交互基础已完成；用户追加授权先实现 实物商品图参�
 - 项目 Skills 依 Skill Creator 流程按实际阶段完善，规划见 docs/TOOLCHAIN.md；不提交空壳 Skill。
 
 用户已明确改用十张实物商品图为主要外观依据，优先级高于旧教材 PDF。参见 docs/PRODUCT_MODEL_ACCEPTANCE.md；按图中标注尺寸校准仪表和变阻器，其余尺寸为原型估计。商品图仅内部参照，不直接作为纹理或发行素材。
+
+后续追加六张近照（11–16）及用户明确的细节修订优先于之前的商品图：参见当前 PRODUCT_MODEL_ACCEPTANCE.md。

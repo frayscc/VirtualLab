@@ -42,10 +42,11 @@ M = {
     'red': material('Red_BindingPost', 'BF151B', roughness=.27),
     'gold': material('Gold_BatteryWrap', 'DF9E26', .65, .28),
     'copper': material('Copper_Winding', 'AD681F', .68, .32),
-    'enamel': material('Brown_EnamelWire', '727879', .72, .3),
+    'enamel': material('Brown_EnamelWire', '303439', .3, .4),
     'bare_wire': material('Scraped_ResistanceWire', 'C5BBB0', .8, .26),
     'coil_core': material('Brown_ResistanceCore', '815024', .15, .65),
-    'ceramic': material('Ivory_Ceramic', 'DCCCA8', roughness=.72),
+    'ceramic': material('Ivory_Ceramic', 'F2EFE5', roughness=.72),
+    'band_brown': material('Resistor_BrownBand', '603720', roughness=.55),
     'white': material('WarmWhite_Dial', 'F8F6ED', roughness=.8),
     'green': material('Green_TerminalPanel', '4FA76C', roughness=.55),
     'black': material('Black_Print', '151B20', roughness=.75),
@@ -262,12 +263,15 @@ def supply(count=2):
             box('CradleEnd',(.005,.047,.025),(offset,0,.014),'base',.003,holder)
         for offset in [-.032,.032]:
             box('BottomCrossbar',(.009,.040,.004),(offset,0,.002),'base',.001,holder)
-        points=[(-.030+j*.007/100,.004*math.cos(j*math.tau/20),.020+.004*math.sin(j*math.tau/20)) for j in range(101)]
+        points=[(-.035+j*.009/100,.005*math.cos(j*math.tau/20),.024+.005*math.sin(j*math.tau/20)) for j in range(101)]
         tube('SpringContact',points,.00055,'silver',holder)
-        cylinder('CellContact',.004,.001,(.030,0,.020),'brass','x',holder)
-        cell=empty('Cell_'+str(index+1),(x,0,0))
+        cylinder('CellContact',.004,.001,(.036,0,.024),'brass','x',holder)
+        for offset,mark in [(-.030,'-'),(.030,'+')]:
+            text('HolderPolarity',mark,(offset,.021,.0215),.008,'white',plane='top',parent=holder)
+        cell=empty('Cell_'+str(index+1),(x+.005,0,0))
         cylinder('DCell',.0165,.061,(0,0,.024),'battery_label','x',cell,vertices=96)
-        for offset in [-.030,.030]:cylinder('CellRim',.0168,.001,(offset,0,.024),'gold','x',cell)
+        for offset in [-.030,.030]:cylinder('CellRim',.0168,.001,(offset,0,.024),'silver','x',cell)
+        cylinder('NegativeEnd',.0155,.0006,(-.0307,0,.024),'silver','x',cell)
         cylinder('PositiveButton',.0055,.002,(.031,0,.024),'silver','x',cell)
         # Intermediate holder posts are retained visually; outer ends expose two stable terminals.
         if index:
@@ -305,23 +309,25 @@ def bulb():
 def switch():
     base(.09,.035,.009)
     for x in [-.026,.026]:
-        box('BrassContactFoot',(.014,.013,.0015),(x,0,.010),'silver',.0004)
-        for y in [-.004,.004]:box('KnifeContactJaw',(.005,.0015,.014),(x,y,.017),'silver',.0004)
+        box('BrassContactFoot',(.014,.013,.0015),(x,0,.010),'copper',.0004)
+        for y in [-.0017,.0017]:box('KnifeContactJaw',(.005,.0015,.014),(x,y,.017),'copper',.0004)
         screw('ContactScrew',(x,-.009,.011))
     pivot=empty('KnifePivot',(-.026,0,.023))
-    box('KnifeBlade',(.060,.007,.0015),(.030,0,0),'silver',.0004,pivot)
+    box('KnifeBlade',(.060,.0015,.007),(.030,0,0),'copper',.0004,pivot)
     cylinder('BlackGrip',.0038,.015,(.064,0,0),'handle','x',pivot)
     pivot.rotation_euler.y=-math.radians(25)
     cylinder('HingePin',.0025,.015,(-.026,0,.023),'brass','y')
-    terminal('left',(-.022,-.010,.010),'dark');terminal('right',(.029,-.010,.010),'red')
+    terminal('left',(-.022,.010,.010),'dark');terminal('right',(.029,.010,.010),'red')
 
 
 def resistor():
-    # Black open instrument box with a recessed green ceramic resistor.
+    # Encapsulated axial 10-ohm resistor: brown-black-black-gold (5%).
     for y in [-.013,.013]:box('CaseWall',(.095,.009,.016),(0,y,.009),'base',.002)
     for x in [-.038,.038]:box('CaseEnd',(.023,.022,.016),(x,0,.009),'base',.002)
     box('RecessFloor',(.064,.017,.002),(0,0,.002),'dark',.001)
     cylinder('GreenResistor',.0045,.040,(0,0,.009),'green_core','x')
+    for x,mat in [(-.012,'band_brown'),(-.005,'black'),(.002,'black'),(.012,'gold')]:
+        cylinder('ColourBand',.00457,.0025,(x,0,.009),mat,'x')
     for x in [-.022,.022]:
         cylinder('ResistorEndCap',.0047,.005,(x,0,.009),'silver','x')
         line('Lead',(x,0,.009),(-.035 if x<0 else .035,0,.011),.0005,'silver')
@@ -336,7 +342,7 @@ def rheostat():
         ring('MountingHole',.0025,.0015,.0005,(x,-.010,.0033),'silver')
         box('UprightFrame',(.005,.018,.043),(x,0,.023),'base',.002)
         screw('MountBolt',(x,-.008,.004))
-    cylinder('Core',.009,.110,(0,0,.023),'ceramic','x')
+    cylinder('Core',.009,.116,(0,0,.023),'ceramic','x')
     # Fine silver-grey enamel winding; the top arc is scraped for the wiper shoe.
     paths={'enamel':[],'bare_wire':[]}
     turns=145;steps=24
@@ -346,26 +352,27 @@ def rheostat():
             pair=[]
             for angle in [a,b]:
                 t=(turn+angle/math.tau)/turns
-                pair.append((-.052+t*.104,.0095*math.cos(angle),.023+.0095*math.sin(angle)))
+                pair.append((-.045+t*.090,.0095*math.cos(angle),.023+.0095*math.sin(angle)))
             key='bare_wire' if math.pi*.375<=(a+b)/2<=math.pi*.625 else 'enamel'
             paths[key].append(pair)
     for key,pairs in paths.items():
-        curve=bpy.data.curves.new(key,'CURVE');curve.dimensions='3D';curve.bevel_depth=.00032;curve.bevel_resolution=1
+        curve=bpy.data.curves.new(key,'CURVE');curve.dimensions='3D';curve.bevel_depth=.00026;curve.bevel_resolution=1
         for pair in pairs:
             spline=curve.splines.new('POLY');spline.points.add(1)
             for point,co in zip(spline.points,pair):point.co=(*co,1)
         obj=bpy.data.objects.new(key,curve);bpy.context.collection.objects.link(obj);finish(obj,key,key)
         bpy.context.view_layer.objects.active=obj;obj.select_set(True);bpy.ops.object.convert(target='MESH')
     for x in [-.054,.054]:
-        cylinder('BrassBand',.010,.008,(x,0,.023),'brass','x')
+        cylinder('BrassBand',.010,.004,(x*.889,0,.023),'silver','x')
         terminal('coil_left' if x<0 else 'coil_right',(x,-.008,.023),'red' if x<0 else 'dark','y')
     cylinder('SliderRail',.0022,.126,(0,0,.046),'silver','x')
     for x in [-.059,.059]:cylinder('RailBearing',.004,.008,(x,0,.046),'silver','x')
     terminal('rail_left',(-.057,0,.046),'red','-x');terminal('rail_right',(.057,0,.046),'dark','x')
     slider=empty('Slider',(0,0,.046))
     box('SliderCarriage',(.023,.018,.009),(0,0,.002),'base',.003,slider)
-    box('WiperHousing',(.012,.009,.019),(0,-.007,-.010),'base',.001,slider)
-    box('SpringTongue',(.006,.005,.012),(0,0,-.007),'brass',.0005,slider)
+    box('ExposedWiper',(.008,.0012,.020),(0,-.009,-.008),'brass',.0004,slider)
+    line('WiperFold',(0,-.009,-.017),(0,0,-.0135),.0008,'brass',slider)
+    box('SpringTongue',(.006,.002,.012),(0,0,-.007),'brass',.0005,slider)
     box('ContactShoe',(.006,.006,.001),(0,0,-.0135),'bare_wire',.0002,slider)
     decal('SliderLabel',(.019,.013),(0,0,.0068),'rheostat_label',parent=slider)
     screw('SliderScrew',(0,-.0095,.002),slider,'y')

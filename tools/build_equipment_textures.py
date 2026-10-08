@@ -51,20 +51,12 @@ for kind, unit, outer, inner in [
     d.rounded_rectangle((12,12,2036,500),32,outline='#e9edee',width=12)
     values=['−','0.6 A','3 A'] if unit=='A' else ['−','3 V','15 V']
     for x,value in zip([310,1024,1730],values): label(d,(x,370),value,130,'#f4f2e9')
-    # Simplified printed electrical markings, separate from future simulation.
-    d.line((160,170,1880,170),fill='#e6e9eb',width=4)
-    for x in [540,1240]:
-        d.rectangle((x,130,x+160,205),outline='#e6e9eb',width=4)
-        label(d,(x+80,83),'Ω',65,'#e6e9eb')
     plate.save(OUT/(kind+'_plate.png'),optimize=True)
 
-image=Image.new('RGB',(2048,1024),'#111c22');d=ImageDraw.Draw(image)
-d.rectangle((0,0,2047,70),fill='#e99523');d.rectangle((0,953,2047,1023),fill='#e99523')
-d.rounded_rectangle((145,160,880,860),80,fill='#16467b')
-label(d,(500,390),'1.5 V',150,'#f1eee5');label(d,(500,600),'R20 · D',100,'#f1eee5')
-label(d,(1460,290),'VIRTUAL LAB',125,'#e99523');label(d,(1460,530),'教学干电池',100,'#efeee7')
-label(d,(1460,700),'1.5V  +',110,'#efeee7')
-for x in range(950,1140,10):d.line((x,720,x,880),fill='#dfded8',width=3 if x%30 else 6)
+image=Image.new('RGB',(2048,1024),'#263039');d=ImageDraw.Draw(image)
+for x in [512,1536]:
+    label(d,(x,430),'1.5 V',135,'#efeee7')
+    label(d,(x,615),'R20 · D',85,'#efeee7')
 image.save(OUT/'battery_wrap.png',optimize=True)
 for name,value in [('resistor_label','定值电阻   10Ω   1A'),('rheostat_label','滑动变阻器\n20Ω   2A')]:
     image=Image.new('RGB',(2048,768),'#efeee3');d=ImageDraw.Draw(image)
