@@ -1,6 +1,6 @@
 class_name EquipmentCatalog
 extends RefCounted
-## Textbook reference visuals. Electrical definitions remain a separate future module.
+## Real-equipment visual catalog; electrical parameters live in ElectricitySession.
 static func definitions() -> Array[EquipmentDefinition]:
 	var result: Array[EquipmentDefinition] = []
 	var rows: Array[Array] = [

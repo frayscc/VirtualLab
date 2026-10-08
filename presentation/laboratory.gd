@@ -1,6 +1,15 @@
 extends Control
 ## Composition root. UI mutates the domain through LabSession, never the 3D views.
 var session: LabSession = LabSession.new()
+var electricity: ElectricitySession = ElectricitySession.new()
+var wiring_button: Button
+var electrical_controls: VBoxContainer
+var measurement: Label
+var parameter_label: Label
+var parameter_input: SpinBox
+var switch_button: Button
+var wire_delete: Button
+var parameter_key: String = ""
 var world: LabWorld
 var viewport_container: SubViewportContainer
 var subviewport: SubViewport
@@ -19,6 +28,14 @@ func _ready() -> void:
 	theme = load("res://assets/classroom_theme.tres")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	build_ui()
+	electricity.bind_session(session)
+	world.bind_electricity(electricity)
+	electricity.result_changed.connect(_on_result)
+	electricity.component_changed.connect(_on_component_changed)
+	world.wiring_mode_changed.connect(_on_wiring_mode)
+	world.connection_hint.connect(_on_connection_hint)
+	world.wire_selection_changed.connect(_on_wire_selection)
+	world.equipment_activated.connect(electricity.toggle_switch)
 	session.selection_changed.connect(_refresh_properties)
 	session.equipment_changed.connect(_on_equipment_changed)
 	session.equipment_added.connect(_on_equipment_added)
@@ -48,7 +65,10 @@ func build_ui() -> void:
 	var title: Label = label("VirtualLab  /  电学实验室", 24)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar.add_child(title)
-	toolbar.add_child(label("PHASE 0 · 交互基础", 14))
+	toolbar.add_child(label("PHASE 2 · 自由接线", 14))
+	wiring_button = button(toolbar, "接线模式 [W]", _toggle_wiring, "WiringMode")
+	wiring_button.toggle_mode = true
+	wiring_button.size_flags_horizontal = Control.SIZE_FILL
 	button(toolbar, "恢复视角", _reset_camera, "ResetCamera").size_flags_horizontal = Control.SIZE_FILL
 	button(toolbar, "清空实验台", _request_reset, "ResetTable").size_flags_horizontal = Control.SIZE_FILL
 	var workspace: HBoxContainer = HBoxContainer.new()
@@ -70,7 +90,15 @@ func build_ui() -> void:
 	library_scroll.add_child(equipment_list)
 	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
 		button(equipment_list, "+  " + definition.display_name, _add_equipment.bind(definition), "Add_" + str(definition.kind))
-	library.add_child(label("实物参考模型\n电路与接线将在后续阶段开放", 13))
+	library.add_child(label("导线颜色", 13))
+	var wire_choice: OptionButton = OptionButton.new()
+	wire_choice.name = "WireColor"
+	wire_choice.focus_mode = Control.FOCUS_NONE
+	for caption_text: String in ["红色", "黑色", "蓝色"]:
+		wire_choice.add_item(caption_text)
+	wire_choice.item_selected.connect(_change_wire_color)
+	library.add_child(wire_choice)
+	library.add_child(label("电源 / 灯泡 / 开关 / 电阻可接线。\n仪表与变阻器暂供外观查看。", 13))
 	var centre: VBoxContainer = VBoxContainer.new()
 	centre.name = "ViewColumn"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,7 +133,7 @@ func build_ui() -> void:
 	var inspector: VBoxContainer = panel(workspace, 222)
 	inspector.add_child(label("器材属性", 20))
 	properties = label("", 14)
-	properties.custom_minimum_size = Vector2(198, 230)
+	properties.custom_minimum_size = Vector2(198, 110)
 	properties.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspector.add_child(properties)
 	cell_controls = VBoxContainer.new()
@@ -113,13 +141,30 @@ func build_ui() -> void:
 	cell_controls.add_child(label("串联电池节数", 14))
 	cell_count = _cell_selector(cell_controls, "CellCount")
 	cell_count.item_selected.connect(_change_cell_count)
+	electrical_controls = VBoxContainer.new()
+	electrical_controls.name = "ElectricalControls"
+	inspector.add_child(electrical_controls)
+	measurement = label("", 14)
+	measurement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	electrical_controls.add_child(measurement)
+	parameter_label = label("", 14)
+	electrical_controls.add_child(parameter_label)
+	parameter_input = SpinBox.new()
+	parameter_input.name = "ElectricalParameter"
+	parameter_input.step = 0.1
+	parameter_input.max_value = 10000.0
+	parameter_input.value_changed.connect(_change_parameter)
+	electrical_controls.add_child(parameter_input)
+	switch_button = button(electrical_controls, "闭合开关", _toggle_selected_switch, "ToggleSwitch")
+	wire_delete = button(inspector, "删除选中导线", _delete_wire, "DeleteWire")
+	wire_delete.visible = false
 	var rotate_row: HBoxContainer = HBoxContainer.new()
 	inspector.add_child(rotate_row)
 	rotate_left = button(rotate_row, "↶ 15°", _rotate.bind(-PI / 12.0), "RotateLeft")
 	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
 	button(inspector, "近看器材", _inspect_selected, "InspectEquipment")
 	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
-	inspector.add_child(label("R  旋转 15°\nDelete  删除\nEsc  取消选择\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
+	inspector.add_child(label("W  切换接线 / 摆放\nR  旋转 15°\nDelete  删除器材 / 导线\nEsc  取消接线与选择\n空格 / 双击  操作开关\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
 	status = label("准备就绪 · 从左侧添加器材开始。", 14)
 	column.add_child(status)
 	reset_dialog = ConfirmationDialog.new()
@@ -203,15 +248,16 @@ func _refresh_properties(id: String) -> void:
 	rotate_right.disabled = not selected
 	delete_button.disabled = not selected
 	cell_controls.visible = selected and session.equipment[id].definition.kind == &"supply"
+	_refresh_electrical(id)
 	if not selected:
 		properties.text = "未选择器材\n\n点击实验台上的器材，\n查看位置并调整方向。"
 		return
 	var item: EquipmentState = session.equipment[id]
 	if item.definition.kind == &"supply":
 		cell_count.select(int(str(item.definition.variant)) - 1)
-	properties.text = "%s\n\n位置 X  %.3f m\n位置 Z  %.3f m\n旋转     %.0f°\n\n尺寸     %.0f × %.0f cm\n\n实例 ID\n%s" % [
+	properties.text = "%s\n\n位置 X  %.3f m\n位置 Z  %.3f m\n旋转     %.0f°\n\n尺寸     %.0f × %.0f cm" % [
 		item.definition.display_name, item.position.x, item.position.z, rad_to_deg(item.yaw),
-		item.definition.footprint.x * 100, item.definition.footprint.y * 100, item.id]
+		item.definition.footprint.x * 100, item.definition.footprint.y * 100]
 
 func _input(event: InputEvent) -> void:
 	if world != null and event is InputEventMouseButton:
@@ -247,3 +293,76 @@ func _change_cell_count(index: int) -> void:
 	if session.equipment[session.selected_id].definition.kind != &"supply":
 		return
 	session.reconfigure_equipment(session.selected_id, EquipmentCatalog.supply_definition(index + 1))
+
+func _process(_delta: float) -> void:
+	electricity.flush()
+
+func _toggle_wiring() -> void:
+	world.set_wiring_mode(not world.wiring_mode)
+
+func _on_wiring_mode(enabled: bool) -> void:
+	wiring_button.set_pressed_no_signal(enabled)
+	wiring_button.text = "摆放模式 [W]" if enabled else "接线模式 [W]"
+
+func _change_wire_color(index: int) -> void:
+	world.wire_color = ["red", "black", "blue"][index]
+
+func _on_connection_hint(text: String) -> void:
+	status.text = text
+
+func _on_wire_selection(id: String) -> void:
+	wire_delete.visible = not id.is_empty()
+	if id.is_empty():
+		_refresh_properties(session.selected_id)
+	if not id.is_empty():
+		properties.text = "已选中导线\n\n%s\n↔ %s" % [world.terminal_caption(world.wires[id].from_terminal), world.terminal_caption(world.wires[id].to_terminal)]
+
+func _delete_wire() -> void:
+	electricity.remove_wire(world.selected_wire)
+
+func _toggle_selected_switch() -> void:
+	electricity.toggle_switch(session.selected_id)
+
+func _change_parameter(value: float) -> void:
+	if not parameter_key.is_empty():
+		electricity.set_parameter(session.selected_id, parameter_key, value)
+
+func _on_component_changed(id: String) -> void:
+	if id == session.selected_id:
+		_refresh_electrical(id)
+
+func _refresh_electrical(id: String) -> void:
+	parameter_key = ""
+	electrical_controls.visible = electricity.circuit.components.has(id)
+	if not electrical_controls.visible:
+		return
+	var component: CircuitComponent = electricity.circuit.components[id]
+	var is_switch: bool = component.kind == "switch"
+	switch_button.visible = is_switch
+	switch_button.text = "断开开关" if component.parameters.get("closed", false) else "闭合开关"
+	parameter_input.visible = not is_switch
+	parameter_label.visible = not is_switch
+	if not is_switch:
+		parameter_input.min_value = 0.1 if component.kind == "lamp" else 0.0
+		parameter_input.max_value = 24.0 if component.kind == "source" else 10000.0
+		parameter_label.text = "电压 / V" if component.kind == "source" else "仿真电阻 / Ω"
+		var key: String = "voltage" if component.kind == "source" else "resistance"
+		parameter_input.set_value_no_signal(float(component.parameters.get(key, 0.0)))
+		parameter_key = key
+	var values: Dictionary = electricity.latest.component_values.get(id, {})
+	measurement.text = "%s\nU  %s V\nI  %s A\nP  %s W" % ["正极 → 负极" if component.kind == "source" else "A → B", _number(values.get("voltage")), _number(values.get("current")), _number(values.get("power"))]
+
+func _number(value: Variant) -> String:
+	return "未确定" if value == null else "%.4f" % float(value)
+
+func _on_result(result: CircuitResult) -> void:
+	_refresh_electrical(session.selected_id)
+	counter.text = "%d 件 · %d 条线" % [session.equipment.size(), electricity.circuit.wires.size()]
+	status.text = "已计算直流电路 · 接线模式点击两个接线柱，摆放模式双击开关。"
+	for diagnostic: Dictionary in result.diagnostics:
+		if diagnostic.get("severity") == "error":
+			var code: String = diagnostic.get("code", "")
+			status.text = "电源短路 · 请移除短接导线。" if code == "source_short" else "电路无法求解 · 请检查连接与电源。"
+			return
+	if world.wiring_mode:
+		status.text = "接线模式 · 点击两个接线柱连接；点击导线后 Delete 删除。"

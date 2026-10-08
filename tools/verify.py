@@ -59,11 +59,14 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'])
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 68 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 77 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
     if len(electricity_cases) < 42 or any(int(case.get('assertions', '0')) < 1 for case in cases):
         raise RuntimeError('Electricity tests are missing or a test has no assertions')
+    wiring_cases = [case for case in cases if 'test_wiring.gd' in case.get('classname', '')]
+    if len(wiring_cases) < 9:
+        raise RuntimeError('Phase 2 integration tests are missing')
     print(f'PASS GUT assertions: {len(cases)} tests')
     run('electricity_examples', [godot, '--headless', '--path', str(ROOT), '--script',
                                'res://tools/electricity_examples.gd'])
