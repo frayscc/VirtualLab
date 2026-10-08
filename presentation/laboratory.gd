@@ -11,6 +11,9 @@ var rotate_left: Button
 var rotate_right: Button
 var delete_button: Button
 var reset_dialog: ConfirmationDialog
+var supply_choice: OptionButton
+var cell_count: OptionButton
+var cell_controls: VBoxContainer
 
 func _ready() -> void:
 	theme = load("res://assets/classroom_theme.tres")
@@ -56,6 +59,8 @@ func build_ui() -> void:
 	var library: VBoxContainer = panel(workspace, 190)
 	library.add_child(label("器材库", 20))
 	library.add_child(label("点击添加到实验台", 14))
+	library.add_child(label("电源电池节数", 13))
+	supply_choice = _cell_selector(library, "SupplyCellChoice")
 	var library_scroll: ScrollContainer = ScrollContainer.new()
 	library_scroll.custom_minimum_size.y = 328
 	library_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -103,6 +108,11 @@ func build_ui() -> void:
 	properties.custom_minimum_size = Vector2(198, 230)
 	properties.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspector.add_child(properties)
+	cell_controls = VBoxContainer.new()
+	inspector.add_child(cell_controls)
+	cell_controls.add_child(label("串联电池节数", 14))
+	cell_count = _cell_selector(cell_controls, "CellCount")
+	cell_count.item_selected.connect(_change_cell_count)
 	var rotate_row: HBoxContainer = HBoxContainer.new()
 	inspector.add_child(rotate_row)
 	rotate_left = button(rotate_row, "↶ 15°", _rotate.bind(-PI / 12.0), "RotateLeft")
@@ -157,7 +167,10 @@ func panel(parent: Node, width: float) -> VBoxContainer:
 	return contents
 
 func _add_equipment(definition: EquipmentDefinition) -> void:
-	if session.add_equipment(definition) == null:
+	var chosen: EquipmentDefinition = definition
+	if definition.kind == &"supply":
+		chosen = EquipmentCatalog.supply_definition(supply_choice.selected + 1)
+	if session.add_equipment(chosen) == null:
 		status.text = "已达到 40 件器材上限，请删除一些器材。"
 
 func _rotate(radians: float) -> void:
@@ -189,10 +202,13 @@ func _refresh_properties(id: String) -> void:
 	rotate_left.disabled = not selected
 	rotate_right.disabled = not selected
 	delete_button.disabled = not selected
+	cell_controls.visible = selected and session.equipment[id].definition.kind == &"supply"
 	if not selected:
 		properties.text = "未选择器材\n\n点击实验台上的器材，\n查看位置并调整方向。"
 		return
 	var item: EquipmentState = session.equipment[id]
+	if item.definition.kind == &"supply":
+		cell_count.select(int(str(item.definition.variant)) - 1)
 	properties.text = "%s\n\n位置 X  %.3f m\n位置 Z  %.3f m\n旋转     %.0f°\n\n尺寸     %.0f × %.0f cm\n\n实例 ID\n%s" % [
 		item.definition.display_name, item.position.x, item.position.z, rad_to_deg(item.yaw),
 		item.definition.footprint.x * 100, item.definition.footprint.y * 100, item.id]
@@ -213,3 +229,21 @@ func _inspect_selected() -> void:
 	world.rig.azimuth = 0.18
 	world.rig.elevation = 0.50
 	world.rig.update_pose()
+
+func _cell_selector(parent: Node, node_name: String) -> OptionButton:
+	var choice: OptionButton = OptionButton.new()
+	choice.name = node_name
+	choice.custom_minimum_size.y = 36
+	choice.focus_mode = Control.FOCUS_NONE
+	for count: int in range(1, 5):
+		choice.add_item("%d 节串联" % count, count)
+	choice.select(1)
+	parent.add_child(choice)
+	return choice
+
+func _change_cell_count(index: int) -> void:
+	if not session.equipment.has(session.selected_id):
+		return
+	if session.equipment[session.selected_id].definition.kind != &"supply":
+		return
+	session.reconfigure_equipment(session.selected_id, EquipmentCatalog.supply_definition(index + 1))

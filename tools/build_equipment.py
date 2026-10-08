@@ -42,6 +42,8 @@ M = {
     'red': material('Red_BindingPost', 'BF2721', roughness=.3),
     'gold': material('Gold_BatteryWrap', 'EAC655', .25, .3),
     'copper': material('Copper_Winding', 'AD681F', .68, .32),
+    'enamel': material('Brown_EnamelWire', '774421', .25, .48),
+    'bare_wire': material('Scraped_ResistanceWire', 'C5BBB0', .8, .26),
     'coil_core': material('Brown_ResistanceCore', '815024', .15, .65),
     'ceramic': material('Ivory_Ceramic', 'DCCCA8', roughness=.72),
     'white': material('WarmWhite_Dial', 'F8F6ED', roughness=.8),
@@ -177,20 +179,26 @@ def base(w, d, h=.012):
             cylinder('Foot', .008, .003, (x, y, .002), 'dark')
 
 
-def supply():
-    base(.235, .085)
-    for x in [-.102, .102]:
+def supply(count=2):
+    width = .098*count+.039
+    base(width, .085)
+    end = .098*count/2+.004
+    for x in [-end, end]:
         box('BatteryBracket', (.008, .043, .034), (x, 0, .025), 'silver')
-    for x in [-.049, .049]:
-        cylinder('DCell', .025, .093, (x, 0, .040), 'gold', 'x', vertices=48)
-        for end in [-1, 1]:
-            cylinder('CellRim', .0254, .002, (x+end*.045, 0, .040), 'silver', 'x')
-        text('PositiveSign', '+', (x+.027, -.0252, .041), .016, 'red')
-        text('CellLabel', '1.5 V', (x-.015, -.0254, .040), .010)
-        cylinder('PositiveContact', .006, .005, (x+.048, 0, .040), 'silver', 'x')
-    terminal('negative', (-.101, -.029, .013), 'silver')
-    terminal('positive', (.101, -.029, .013))
-    text('BatteryLabel', 'DC  /  3 V', (0, -.036, .0128), .009, plane='top')
+    for index in range(count):
+        x = (index-(count-1)/2)*.098
+        cell = empty('Cell_'+str(index+1),(x,0,0))
+        cylinder('DCell', .025, .093, (0, 0, .040), 'gold', 'x', cell, vertices=48)
+        for offset in [-.045,.045]:
+            cylinder('CellRim', .0254, .002, (offset, 0, .040), 'silver', 'x', cell)
+        text('PositiveSign', '+', (.027, -.0252, .041), .016, 'red', parent=cell)
+        text('CellLabel', '1.5 V', (-.015, -.0254, .040), .010, parent=cell)
+        cylinder('PositiveContact', .006, .005, (.048, 0, .040), 'silver', 'x', cell)
+        if index < count-1:
+            cylinder('SeriesContact', .009, .004, (.049,0,.040), 'copper', 'x', cell)
+    terminal('negative',(-end+.001,-.029,.013),'silver')
+    terminal('positive',(end-.001,-.029,.013))
+    text('SupplyLabel', 'DC / '+str(count)+' CELL'+('S' if count>1 else ''), (0,-.040,.0128), .0065, plane='top')
 
 
 def bulb():
@@ -263,15 +271,45 @@ def rheostat():
             box('SplayedFoot',(.016,.015,.012),(x,y,.006),'silver')
         box('EndFrame',(.010,.072,.092),(x,0,.052),'silver')
     cylinder('CeramicCore',.024,.198,(0,0,.048),'coil_core','x')
-    winding('ResistanceWire',.186,.0248,.048,58,.0012)
+    # Preserve gaps between turns; only the upper arc is scraped, never a conductive solid strip.
+    coated_points, bare_points = [], []
+    steps = 32
+    for turn in range(58):
+        for segment in range(steps):
+            a = segment*math.tau/steps
+            b = (segment+1)*math.tau/steps
+            pair = []
+            for angle in [a,b]:
+                t = (turn+angle/math.tau)/58
+                pair.append((-.093+t*.186,.0248*math.cos(angle),.048+.0248*math.sin(angle)))
+            destination = bare_points if math.pi*.375 <= (a+b)/2 <= math.pi*.625 else coated_points
+            destination.append(pair)
+    for name, paths, mat in [('EnamelWinding',coated_points,'enamel'),('BareContactTrack',bare_points,'bare_wire')]:
+        curve = bpy.data.curves.new(name,'CURVE')
+        curve.dimensions='3D'; curve.bevel_depth=.0012; curve.bevel_resolution=1
+        for pair in paths:
+            spline=curve.splines.new('POLY'); spline.points.add(1)
+            for point,co in zip(spline.points,pair):point.co=(*co,1)
+        obj=bpy.data.objects.new(name,curve);bpy.context.collection.objects.link(obj)
+        finish(obj,name,mat)
+        bpy.context.view_layer.objects.active=obj;obj.select_set(True)
+        bpy.ops.object.convert(target='MESH')
     for x in [-.10,.10]:
         cylinder('EndCap',.027,.006,(x,0,.048),'silver','x')
     cylinder('SliderRail',.005,.234,(0,0,.110),'silver','x')
     slider=empty('Slider',(0,0,.110))
     box('SliderCarriage',(.021,.020,.016),(0,0,.001),'silver',.001,slider)
     box('SliderGrip',(.028,.023,.013),(0,0,.014),'handle',.003,slider)
-    box('WiperArm',(.009,.004,.053),(0,-.026,-.020),'silver',.0008,slider)
-    box('WiperBridge',(.009,.032,.004),(0,-.012,-.005),'silver',.0008,slider)
+    # Spring copper tongue bears on the exposed top of the coil.
+    box('WiperSpring',(.008,.006,.031),(0,0,-.020),'copper',.0005,slider)
+    box('ContactShoe',(.008,.010,.002),(0,0,-.035),'bare_wire',.0004,slider)
+    cylinder('CarriageScrew',.003,.002,(0,-.011,.002),'silver','y',slider)
+    line('ScrewSlot',(-.002,-.0125,.002),(.002,-.0125,.002),.0004,'dark',slider)
+    for x in [-.108,.108]:
+        for y in [-.025,.025]:
+            cylinder('FrameBolt',.003,.002,(x,y,.099),'silver')
+    for x in [-.115,.115]:
+        cylinder('RailBearing',.008,.012,(x,0,.110),'silver','x')
     terminal('coil_left',(-.098,-.038,.015))
     terminal('coil_right',(.098,-.038,.015))
     terminal('rail_left',(-.108,.033,.106),'silver')
@@ -282,7 +320,15 @@ def rheostat():
 def meter(kind):
     base(.18,.15,.022)
     box('TerminalPanel',(.159,.060,.002),(0,-.042,.0232),'green',.001)
-    box('Case',(.176,.057,.155),(0,.023,.135),'base',.006)
+    # Side profile is a trapezoid seated directly on the rectangular terminal base.
+    verts=[(x,y,z) for x in [-.09,.09] for y,z in [(-.014,.022),(.075,.022),(.075,.180),(.0196,.180)]]
+    faces=[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
+    mesh=bpy.data.meshes.new('TrapezoidCase');mesh.from_pydata(verts,[],faces)
+    obj=bpy.data.objects.new('TrapezoidCase',mesh);bpy.context.collection.objects.link(obj)
+    case = empty('CaseBody',(0,0,0))
+    finish(obj,'TrapezoidCase','base',case)
+    case_nodes=set(ROOT.children_recursive)
+    dial=empty('DialMount',(0,-.011,.0645))
     box('DialBezel',(.169,.004,.148),(0,-.007,.135),'silver',.003)
     box('DialFace',(.163,.0015,.141),(0,-.0097,.135),'white',.002)
     centre=Vector((0,-.011,.104))
@@ -312,16 +358,26 @@ def meter(kind):
     for x in [-.069,.069]:
         cylinder('DialScrew',.003,.001,(x,-.012,.090),'silver','y')
         line('ScrewSlot',(x-.002,-.0127,.090),(x+.002,-.0127,.090),.0003,'black')
+    # Move the entire face assembly together, including the independent pointer pivot.
+    for obj in list(ROOT.children):
+        if obj != dial and obj not in case_nodes:
+            obj.location -= dial.location
+            obj.parent = dial
+    dial.location=(0,-.016,.026)
+    dial.rotation_euler.x=-math.radians(12)
     for key,x,mat in [('common',-.054,'silver'),('low',0,'red'),('high',.054,'red')]:
         terminal(key,(x,-.039,.025),mat)
     labels=['-','0.6','3'] if kind=='ammeter' else ['-','3','15']
     for x,label in zip([-.054,0,.054],labels):
         text('RangeLabel',label,(x,-.0754,.012),.008,'white')
-    text('ClassLabel','DC  /  CLASS 2.5',(0,-.011,.066),.0045)
+    text('ClassLabel','DC  /  CLASS 2.5',(0,-.001,.028),.0045,plane='top')
 
 
 SPECS = {
     'supply':(.235,.085,.067,supply),
+    'supply_1':(.137,.085,.067,lambda:supply(1)),
+    'supply_3':(.333,.085,.067,lambda:supply(3)),
+    'supply_4':(.431,.085,.067,lambda:supply(4)),
     'bulb':(.135,.085,.135,bulb),
     'switch':(.17,.095,.125,switch),
     'resistor':(.165,.074,.074,resistor),

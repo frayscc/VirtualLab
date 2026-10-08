@@ -76,3 +76,40 @@ func _terminal_count(root: Node3D) -> int:
 		if node.get_class() == "Node3D":
 			count += 1
 	return count
+
+func test_meter_sloped_case_sits_on_base_with_flush_rear() -> void:
+	for kind: StringName in [&"ammeter", &"voltmeter"]:
+		var root: Node3D = EquipmentCatalog.model_scene(kind).instantiate() as Node3D
+		add_child_autofree(root)
+		var dial: Node3D = root.find_child(str(kind) + "__DialMount", true, false) as Node3D
+		var case: Node3D = root.find_child(str(kind) + "__CaseBody", true, false) as Node3D
+		assert_not_null(dial)
+		assert_not_null(case)
+		var mesh: MeshInstance3D = case.get_child(0) as MeshInstance3D
+		var bounds: AABB = mesh.get_aabb()
+		assert_almost_eq(bounds.position.y, 0.022, 0.00001, "case sits on terminal base")
+		assert_almost_eq(bounds.position.z, -0.075, 0.00001, "case and base share the rear plane")
+		var vertical: Vector3 = (root.global_basis.inverse() * dial.global_basis).y
+		assert_almost_eq(rad_to_deg(vertical.angle_to(Vector3.UP)), 12.0, 0.001)
+
+func test_supply_variants_have_expected_cell_counts_and_footprints() -> void:
+	for count: int in range(1, 5):
+		var definition: EquipmentDefinition = EquipmentCatalog.supply_definition(count)
+		var root: Node3D = EquipmentCatalog.model_scene(definition.kind, definition.variant).instantiate() as Node3D
+		add_child_autofree(root)
+		assert_eq(root.find_children("*__Cell_?", "Node3D", true, false).size(), count)
+		assert_eq(_terminal_count(root), 2)
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh: MeshInstance3D = node as MeshInstance3D
+			var transform: Transform3D = root.global_transform.affine_inverse() * mesh.global_transform
+			for corner: int in range(8):
+				var point: Vector3 = transform * mesh.get_aabb().get_endpoint(corner)
+				assert_lte(absf(point.x), definition.footprint.x * 0.5 + 0.002)
+
+func test_rheostat_has_separate_exposed_wire_and_contact_shoe() -> void:
+	var root: Node3D = EquipmentCatalog.model_scene(&"rheostat").instantiate() as Node3D
+	add_child_autofree(root)
+	assert_not_null(root.find_child("rheostat__Scraped_ResistanceWire", true, false))
+	assert_not_null(root.find_child("rheostat__Brown_EnamelWire", true, false))
+	var slider: Node3D = root.find_child("rheostat__Slider", true, false) as Node3D
+	assert_not_null(slider.find_child("*Scraped_ResistanceWire", true, false))

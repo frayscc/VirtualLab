@@ -79,3 +79,18 @@ func test_catalog_has_seven_valid_definitions() -> void:
 		assert_gt(item.footprint.x, 0.0)
 		assert_gt(item.footprint.y, 0.0)
 		assert_gt(item.height, 0.0)
+
+func test_reconfiguration_keeps_id_and_clamps_enlarged_rotated_equipment() -> void:
+	var item: EquipmentState = session.add_equipment(EquipmentCatalog.supply_definition(1))
+	var stable_id: String = item.id
+	session.rotate_equipment(item.id, PI / 2)
+	session.move_equipment(item.id, Vector3(10, 0, 10))
+	session.reconfigure_equipment(item.id, EquipmentCatalog.supply_definition(4))
+	assert_eq(item.id, stable_id)
+	assert_eq(session.equipment.size(), 1)
+	assert_almost_eq(item.position.z, 0.5 - 0.431 / 2, 0.000001)
+	assert_eq(item.definition.variant, &"4")
+	session.reconfigure_equipment(item.id, definition)
+	assert_eq(item.definition.kind, &"supply")
+	assert_null(EquipmentCatalog.supply_definition(0))
+	assert_null(EquipmentCatalog.supply_definition(5))

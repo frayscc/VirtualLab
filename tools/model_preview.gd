@@ -13,11 +13,14 @@ func _build() -> void:
 	root.msaa_3d = Viewport.MSAA_4X
 	var chosen: String = ""
 	var view: String = "front"
+	var cells: StringName = &"2"
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			capture_path = arg.trim_prefix("--capture=")
 		elif arg.begins_with("--kind="):
 			chosen = arg.trim_prefix("--kind=")
+		elif arg.begins_with("--cells="):
+			cells = StringName(arg.trim_prefix("--cells="))
 		elif arg.begins_with("--view="):
 			view = arg.trim_prefix("--view=")
 	var world: Node3D = Node3D.new()
@@ -56,15 +59,18 @@ func _build() -> void:
 		camera.position = Vector3(0.53, 0.75, 1.28)
 		camera.look_at(Vector3(0.03, 0.08, 0))
 	else:
-		var model: Node3D = EquipmentCatalog.model_scene(StringName(chosen)).instantiate() as Node3D
+		var model: Node3D = EquipmentCatalog.model_scene(StringName(chosen), cells).instantiate() as Node3D
 		world.add_child(model)
 		var target: Vector3 = Vector3(0, 0.07, 0)
 		match view:
 			"side": camera.position = Vector3(0.40, 0.20, 0.20)
+			"profile": camera.position = Vector3(0.48, 0.09, 0)
 			"back": camera.position = Vector3(0.20, 0.23, -0.40)
 			"top": camera.position = Vector3(0.015, 0.52, 0.02)
 			_: camera.position = Vector3(0.17, 0.23, 0.45)
 		camera.look_at(target)
+		if chosen == "supply" and cells == &"4":
+			camera.position = target + (camera.position - target) * 1.3
 	for frame: int in range(20):
 		await process_frame
 	await RenderingServer.frame_post_draw

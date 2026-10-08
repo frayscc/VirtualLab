@@ -68,3 +68,17 @@ func bounded_position(item: EquipmentState, target: Vector3) -> Vector3:
 		absf(sin(item.yaw)) * half.x + absf(cos(item.yaw)) * half.y)
 	return Vector3(clampf(target.x, -TABLE_HALF.x + extent.x, TABLE_HALF.x - extent.x),
 		0.0, clampf(target.z, -TABLE_HALF.y + extent.y, TABLE_HALF.y - extent.y))
+
+func reconfigure_equipment(id: String, definition: EquipmentDefinition) -> void:
+	if not equipment.has(id) or definition == null:
+		return
+	var item: EquipmentState = equipment[id]
+	if definition.kind != item.definition.kind or not definition.footprint.is_finite():
+		return
+	if definition.footprint.x <= 0.0 or definition.footprint.y <= 0.0 or definition.footprint.length() > 1.0:
+		return
+	if not is_finite(definition.height) or definition.height <= 0.0:
+		return
+	item.definition = definition
+	item.position = bounded_position(item, item.position)
+	equipment_changed.emit(item)

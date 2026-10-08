@@ -17,8 +17,74 @@
         0.029
       ]
     },
-    "triangles": 3576,
-    "mesh_count": 9,
+    "triangles": 3767,
+    "mesh_count": 16,
+    "moving_parts": []
+  },
+  "supply_1": {
+    "footprint": [
+      0.137,
+      0.085
+    ],
+    "height": 0.067,
+    "terminals": {
+      "negative": [
+        -0.052,
+        0.0326,
+        0.029
+      ],
+      "positive": [
+        0.052,
+        0.0326,
+        0.029
+      ]
+    },
+    "triangles": 2955,
+    "mesh_count": 11,
+    "moving_parts": []
+  },
+  "supply_3": {
+    "footprint": [
+      0.333,
+      0.085
+    ],
+    "height": 0.067,
+    "terminals": {
+      "negative": [
+        -0.15,
+        0.0326,
+        0.029
+      ],
+      "positive": [
+        0.15,
+        0.0326,
+        0.029
+      ]
+    },
+    "triangles": 4528,
+    "mesh_count": 21,
+    "moving_parts": []
+  },
+  "supply_4": {
+    "footprint": [
+      0.431,
+      0.085
+    ],
+    "height": 0.067,
+    "terminals": {
+      "negative": [
+        -0.199,
+        0.0326,
+        0.029
+      ],
+      "positive": [
+        0.199,
+        0.0326,
+        0.029
+      ]
+    },
+    "triangles": 5237,
+    "mesh_count": 26,
     "moving_parts": []
   },
   "bulb": {
@@ -117,8 +183,8 @@
         -0.033
       ]
     },
-    "triangles": 12947,
-    "mesh_count": 12,
+    "triangles": 27763,
+    "mesh_count": 16,
     "moving_parts": [
       "rheostat__Slider"
     ]
@@ -146,8 +212,8 @@
         0.039
       ]
     },
-    "triangles": 7196,
-    "mesh_count": 12,
+    "triangles": 7100,
+    "mesh_count": 15,
     "moving_parts": [
       "ammeter__NeedlePivot"
     ]
@@ -175,8 +241,8 @@
         0.039
       ]
     },
-    "triangles": 7000,
-    "mesh_count": 12,
+    "triangles": 6904,
+    "mesh_count": 15,
     "moving_parts": [
       "voltmeter__NeedlePivot"
     ]

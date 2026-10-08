@@ -109,3 +109,27 @@ func test_release_over_side_panel_cancels_drag() -> void:
 	release.position = Vector2(50, 250)
 	get_viewport().push_input(release)
 	assert_eq(lab.world.drag_id, "")
+
+func test_battery_count_changes_model_without_changing_identity_or_other_supplies() -> void:
+	lab.supply_choice.select(0)
+	lab.find_child("Add_supply", true, false).pressed.emit()
+	var first: EquipmentState = lab.session.equipment[lab.session.selected_id]
+	assert_eq(first.definition.variant, &"1")
+	lab.supply_choice.select(3)
+	lab.find_child("Add_supply", true, false).pressed.emit()
+	var second: EquipmentState = lab.session.equipment[lab.session.selected_id]
+	assert_eq(second.definition.variant, &"4")
+	lab.session.select(first.id)
+	for count: int in range(1, 5):
+		lab.cell_count.item_selected.emit(count - 1)
+		await wait_physics_frames(2)
+		assert_eq(lab.session.selected_id, first.id)
+		assert_eq(lab.session.equipment.size(), 2)
+		assert_eq(second.definition.variant, &"4")
+		assert_eq(first.definition.variant, StringName(str(count)))
+		assert_true(lab.world.views[first.id].selection_ring.visible)
+		var cells: Array[Node] = lab.world.views[first.id].model.find_children("*__Cell_?", "Node3D", true, false)
+		assert_eq(cells.size(), count)
+		assert_eq(lab.cell_count.selected, count - 1)
+	lab.session.select(second.id)
+	assert_eq(lab.cell_count.selected, 3)
