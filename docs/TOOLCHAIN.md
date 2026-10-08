@@ -32,7 +32,7 @@ Godot Skill 与 gda 在场景编辑、脚本检查、运行、截图、输入和
 
 此时建立规范，不发布空壳 Skill。对应阶段从实际任务提炼、初始化 `SKILL.md`、添加必要参考与验证器，然后用 Creator 的 `quick_validate.py` 检查并用真实任务验收。
 
-- Phase 1 `physics-validation`：SI 单位、教材理想模型、解析真值、绝对/相对误差、异常电路；求解器测试不依赖 Node3D。
+- Phase 1 `physics-validation` 已创建于 `.agents/skills/physics-validation/`，按 Skill Creator 初始化、实装并通过 quick_validate.py：SI 单位、理想模型、解析真值、绝对/相对误差与异常电路；求解器测试不依赖 Node3D。校验器使用开发 venv 的 PyYAML 6.0.3，不进入课堂运行依赖。
 - Phase 2 `equipment-modeling`：米制真实比例，+Y 向上，原点落在桌面，稳定接线柱键与局部坐标，PBR、活动部件层级、GLB 导入和多视角尺寸验收。
 - Phase 0/4/5 `godot-classroom-qa`：当前规范见 PHASE0_ACCEPTANCE.md；之后提炼鼠标操作、仪表可读性、性能、Windows 无网验收。不要以单元测试或合成输入取代真人操作。
 

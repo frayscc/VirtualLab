@@ -1,0 +1,82 @@
+class_name CircuitTopology
+extends RefCounted
+## Union-find merges ideal conductors, not geometry. Internal keys cannot collide with IDs.
+
+var parent: Dictionary[String, String] = {}
+var branches: Array[Dictionary] = []
+var component_branches: Dictionary = {}
+
+func add_node(key: String) -> void:
+	parent[key] = key
+
+func find_node(key: String) -> String:
+	var root: String = key
+	while parent[root] != root:
+		root = parent[root]
+	var current: String = key
+	while parent[current] != current:
+		var next: String = parent[current]
+		parent[current] = root
+		current = next
+	return root
+
+func merge(a: String, b: String) -> void:
+	var left: String = find_node(a)
+	var right: String = find_node(b)
+	# Canonical root makes results independent of wire insertion order.
+	if left != right:
+		if left < right:
+			parent[right] = left
+		else:
+			parent[left] = right
+
+func branch(owner: String, suffix: String, a: String, b: String, kind: String, value: float) -> void:
+	var key: String = owner + "/" + suffix
+	branches.append({"id": key, "owner": owner, "a": a, "b": b, "kind": "v" if kind == "r" and value == 0.0 else kind, "value": value})
+	if not component_branches.has(owner):
+		component_branches[owner] = []
+	component_branches[owner].append(key)
+
+static func build(data: CircuitData) -> CircuitTopology:
+	var graph: CircuitTopology = CircuitTopology.new()
+	for terminal_id: String in data.terminals():
+		graph.add_node(terminal_id)
+	for wire: Dictionary in data.wires.values():
+		graph.merge(wire["from"], wire["to"])
+	var ids: Array = data.components.keys()
+	ids.sort()
+	for id: String in ids:
+		var c: CircuitComponent = data.components[id]
+		match c.kind:
+			"resistor", "lamp":
+				graph.branch(id, "main", c.terminal("a"), c.terminal("b"), "r", c.value("resistance", 10.0))
+			"source":
+				var p: String = c.terminal("p")
+				var internal_r: float = c.value("internal_resistance", 0.0)
+				if internal_r > 0.0:
+					p = id + "::@source_internal"
+					graph.add_node(p)
+					graph.branch(id, "internal", p, c.terminal("p"), "r", internal_r)
+				graph.branch(id, "main", p, c.terminal("n"), "v", c.value("voltage", 1.5))
+			"ammeter":
+				var resistance: float = c.value("resistance", 0.0)
+				graph.branch(id, "main", c.terminal("p"), c.terminal("n"), "v" if resistance == 0.0 else "r", resistance)
+			"switch":
+				if c.parameters.get("closed", false):
+					var resistance: float = c.value("on_resistance", 0.0)
+					graph.branch(id, "main", c.terminal("a"), c.terminal("b"), "v" if resistance == 0.0 else "r", resistance)
+			"voltmeter":
+				var resistance: float = c.value("input_resistance", 0.0)
+				if resistance > 0.0:
+					graph.branch(id, "main", c.terminal("p"), c.terminal("n"), "r", resistance)
+			"rheostat":
+				var wiper: String = c.terminal("rail_left")
+				graph.merge(wiper, c.terminal("rail_right"))
+				var total: float = c.value("resistance", 20.0)
+				var position: float = c.value("position", 0.5)
+				graph.branch(id, "left", c.terminal("left"), wiper, "r", total * position)
+				graph.branch(id, "right", wiper, c.terminal("right"), "r", total * (1.0 - position))
+	for item: Dictionary in graph.branches:
+		item["a"] = graph.find_node(item["a"])
+		item["b"] = graph.find_node(item["b"])
+	return graph

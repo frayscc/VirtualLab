@@ -40,6 +40,7 @@ def main():
         parser.error('Godot missing: pass --godot /path/to/Godot-4.7.2 or set GODOT_BIN')
     godot = str(Path(godot).resolve())
     ARTIFACTS.mkdir(exist_ok=True)
+    (ARTIFACTS / '.gdignore').touch()
     version = subprocess.check_output([godot, '--version'], text=True).strip()
     if not version.startswith('4.7.2.stable'):
         raise RuntimeError(f'Expected Godot 4.7.2 Stable; got {version}')
@@ -58,9 +59,14 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'])
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 26 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 68 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
+    electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
+    if len(electricity_cases) < 42 or any(int(case.get('assertions', '0')) < 1 for case in cases):
+        raise RuntimeError('Electricity tests are missing or a test has no assertions')
     print(f'PASS GUT assertions: {len(cases)} tests')
+    run('electricity_examples', [godot, '--headless', '--path', str(ROOT), '--script',
+                               'res://tools/electricity_examples.gd'])
     run('runtime', [godot, '--headless', '--debug', '--path', str(ROOT), '--quit-after', '120'])
     print('All project automated checks passed. GUI acceptance is a separate step.')
 

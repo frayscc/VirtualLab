@@ -1,0 +1,70 @@
+class_name CircuitComponent
+extends RefCounted
+## Scene-independent SI model. Terminal keys are stable within each instance.
+
+const KEYS: Dictionary = {
+	"source": ["p", "n"], "resistor": ["a", "b"], "lamp": ["a", "b"],
+	"switch": ["a", "b"], "ammeter": ["p", "n"], "voltmeter": ["p", "n"],
+	"rheostat": ["left", "right", "rail_left", "rail_right"]
+}
+var id: String
+var kind: String
+var parameters: Dictionary
+
+func _init(instance_id: String = "", component_kind: String = "", values: Dictionary = {}) -> void:
+	id = instance_id
+	kind = component_kind
+	parameters = values.duplicate(true)
+
+func terminal(key: String) -> String:
+	return id + "::" + key
+
+func terminal_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for key: String in KEYS.get(kind, []):
+		ids.append(terminal(key))
+	return ids
+
+func value(key: String, fallback: float) -> float:
+	return float(parameters.get(key, fallback))
+
+func validation_error() -> String:
+	if id.is_empty() or id.contains("::") or not KEYS.has(kind):
+		return "invalid_identity_or_kind"
+	for key: Variant in parameters:
+		if not key is String:
+			return "invalid_parameter"
+		var raw: Variant = parameters[key]
+		if key == "closed":
+			if kind != "switch" or not raw is bool:
+				return "invalid_parameter"
+			continue
+		if not raw is float and not raw is int:
+			return "invalid_parameter"
+		if not is_finite(float(raw)):
+			return "non_finite_parameter"
+	var allowed: Array = []
+	match kind:
+		"source": allowed = ["voltage", "internal_resistance"]
+		"resistor": allowed = ["resistance"]
+		"lamp": allowed = ["resistance", "rated_power"]
+		"switch": allowed = ["closed", "on_resistance"]
+		"ammeter": allowed = ["resistance", "range"]
+		"voltmeter": allowed = ["input_resistance", "range"]
+		"rheostat": allowed = ["resistance", "position"]
+	for key: String in parameters:
+		if not allowed.has(key):
+			return "unknown_parameter"
+		if key.contains("resistance"):
+			var resistance: float = value(key, 0.0)
+			if resistance < 0.0 or resistance > 1e12 or (resistance > 0.0 and resistance < 1e-9):
+				return "resistance_outside_numeric_domain"
+	if kind == "source" and absf(value("voltage", 1.5)) > 1e6:
+		return "voltage_outside_numeric_domain"
+	if kind == "rheostat" and (value("position", 0.5) < 0.0 or value("position", 0.5) > 1.0):
+		return "invalid_slider_position"
+	if kind in ["ammeter", "voltmeter"] and (value("range", 3.0) < 1e-9 or value("range", 3.0) > 1e6):
+		return "invalid_range"
+	if kind == "lamp" and (value("rated_power", 1.5) < 1e-9 or value("rated_power", 1.5) > 1e12 or value("resistance", 10.0) <= 0.0):
+		return "invalid_lamp_rating"
+	return ""

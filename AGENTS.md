@@ -1,6 +1,6 @@
 # VirtualLab 开发约束
 
-Phase 0 交互基础已完成；用户追加授权先实现 实物商品图参考器材外观，本次范围为七类原创 GLB、导入与视觉验收。每一阶段提交、更新 CHANGELOG 与验收报告，等待用户明确验收后再推进；不要自动开发 MNA、自由接线或存档。活动部件目前仅保留模型节点，不提前实现电气行为。
+Phase 0 交互基础与实物参考器材外观已完成。用户于 2026-10-08 授权开始 Phase 1：独立电路数据模型、MNA、异常检测和数值测试。每一阶段提交、更新 CHANGELOG 与验收报告，完成后等待用户验收；本次不进入 Phase 2 三维自由接线或 Phase 4 存档。活动部件目前仅保留模型节点。
 
 - Godot 4.7.2 Stable，GDScript 优先明确类型；Compatibility 必须可运行。
 - 涉及 Godot 时先读 `.agents/skills/godot/SKILL.md`，根据任务加载相关参考。Skill 是外部开发工具，`.agents/.gdignore` 防止其模板被工程编译。

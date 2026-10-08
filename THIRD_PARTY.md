@@ -17,4 +17,6 @@ Blender MCP 本阶段未安装、未引用代码或第三方素材；配置评�
 
 Pillow 11.3.0（https://pypi.org/project/pillow/11.3.0/ ，MIT-CMU）仅用于自编高清纹理生成脚本，固定在 tools/model-requirements.txt，未 vendored 库代码，不进入运行时。生成贴图使用项目已有 Noto Sans SC（OFL）与原创绘制。
 
-用户本轮提供的十张商家商品图仅内部建模参考，来源 hash 在 docs/product_reference_manifest.json；原图保存在忽略且 .gdignore 隔离的 references/product_photos，不进入 Git 或发行包。产品贴图均重绘，品牌包装使用原创 VirtualLab 标记。
+用户提供的十六张商家商品图仅内部建模参考，来源 hash 在 docs/product_reference_manifest.json；原图保存在忽略且 .gdignore 隔离的 references/product_photos，不进入 Git 或发行包。产品贴图均重绘。
+
+PyYAML 6.0.3（https://pypi.org/project/PyYAML/6.0.3/ ，MIT）仅用于 Skill Creator 的项目 Skill 校验，在 tools/skill-requirements.txt 固定；安装于忽略的开发 venv，不进入运行时或 CI 求解依赖。

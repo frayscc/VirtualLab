@@ -1,6 +1,6 @@
 # VirtualLab
 
-面向中国初中课堂的离线三维物理实验室。当前完成 **Phase 0 交互基础及用户追加的实物参考器材模型**，等待用户验收；没有电路计算、自由接线或存档。
+面向中国初中课堂的离线三维物理实验室。当前完成 **Phase 0 交互与实物参考模型、Phase 1 独立直流电路求解模块**。三维实验台尚未接入电路计算；自由接线与实验存档在后续阶段实现。
 
 ## 启动
 
@@ -41,5 +41,7 @@ Windows：`py tools/verify.py --godot C:\Tools\Godot_v4.7.2-stable_win64.exe`。
 - [架构](docs/ARCHITECTURE.md)
 - [工具链与项目 Skills 规划](docs/TOOLCHAIN.md)
 - [阶段验收与实际结果](docs/PHASE0_ACCEPTANCE.md)
+- [Phase 1 电路验收与运行命令](docs/PHASE1_ACCEPTANCE.md)
+- [电路接口、模型与诊断](docs/ELECTRICITY.md)
 - [实物模型验收、高清贴图与重建](docs/PRODUCT_MODEL_ACCEPTANCE.md)
 - [第三方来源与许可证](THIRD_PARTY.md)
