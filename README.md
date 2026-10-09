@@ -18,7 +18,7 @@ Windows 使用官网下载的 4.7.2 标准版（非 .NET 版），可从项目�
 & 'C:\Tools\Godot_v4.7.2-stable_win64.exe' --path 'C:\Projects\VirtualLab'
 ```
 
-工程可启动；Windows 独立便携导出与实机验收尚未进行，安排在 Phase 5。
+Windows 便携版从 [GitHub Releases](https://github.com/frayscc/VirtualLab/releases) 下载 `VirtualLab-v0.3.1-windows-x64.zip`，解压后双击 `VirtualLab.exe`，无需安装引擎。仓库为私有，需要有仓库访问权限。构建与验证说明见 [Windows 发布说明](docs/WINDOWS_RELEASE.md)。Windows GUI 与核显性能仍需实机验收。
 
 ## 操作
 

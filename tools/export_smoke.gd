@@ -1,0 +1,41 @@
+extends SceneTree
+## Run this external script against the exported pack, never against project sources.
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var scene: PackedScene = load("res://scenes/laboratory.tscn")
+	var lab: Control = scene.instantiate()
+	root.add_child(lab)
+	await process_frame
+	var items: Dictionary = {}
+	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
+		var item: EquipmentState = lab.session.add_equipment(definition)
+		items[definition.kind] = item
+	for count: int in [1, 3, 4]:
+		lab.session.add_equipment(EquipmentCatalog.supply_definition(count))
+	var session: ElectricitySession = lab.electricity
+	session.connect_terminals(items.supply.id + "::p", items.ammeter.id + "::high")
+	session.connect_terminals(items.ammeter.id + "::n", items.resistor.id + "::a")
+	session.connect_terminals(items.resistor.id + "::b", items.supply.id + "::n")
+	session.connect_terminals(items.voltmeter.id + "::low", items.resistor.id + "::a")
+	session.connect_terminals(items.voltmeter.id + "::n", items.resistor.id + "::b")
+	session.flush()
+	var current: Variant = session.latest.component_values[items.ammeter.id].get("reading")
+	var voltage: Variant = session.latest.component_values[items.voltmeter.id].get("reading")
+	var valid: bool = current != null and voltage != null
+	valid = valid and absf(float(current) - 0.3) < 1e-8 and absf(float(voltage) - 3.0) < 1e-8
+	valid = valid and MeterScale.spec.positive_intervals == 30
+	valid = valid and FileAccess.file_exists("res://assets/models/meter_scale.json")
+	for excluded: String in ["res://tests", "res://tools", "res://addons/gut", "res://references"]:
+		valid = valid and not DirAccess.dir_exists_absolute(excluded)
+	for view: EquipmentView in lab.world.views.values():
+		valid = valid and view.model != null and not view.terminals.is_empty()
+	var bulb: EquipmentView = lab.world.views[items.bulb.id]
+	bulb.set_burned(true)
+	valid = valid and bulb.burn_effect.audio.stream.get_length() > 0.0
+	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 10 models, seven equipment kinds, meter JSON, audio, A=", current, " V=", voltage)
+	root.remove_child(lab)
+	lab.queue_free()
+	await process_frame
+	quit(0 if valid else 1)

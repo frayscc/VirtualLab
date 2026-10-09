@@ -1,0 +1,41 @@
+name: Windows portable build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Download and verify official editor
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/godotengine/godot/releases/download/4.7.2-stable'
+          Invoke-WebRequest "$base/Godot_v4.7.2-stable_win64.exe.zip" -OutFile "$env:RUNNER_TEMP/godot.zip"
+          Invoke-WebRequest "$base/SHA512-SUMS.txt" -OutFile "$env:RUNNER_TEMP/SHA512-SUMS.txt"
+          python -c "import hashlib,os,pathlib; p=pathlib.Path(os.environ['RUNNER_TEMP']); expected=next(r.split()[0] for r in (p/'SHA512-SUMS.txt').read_text().splitlines() if r.endswith('Godot_v4.7.2-stable_win64.exe.zip')); assert hashlib.sha512((p/'godot.zip').read_bytes()).hexdigest()==expected"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive "$env:RUNNER_TEMP/godot.zip" "$env:RUNNER_TEMP/godot"
+      - name: Install verified export templates
+        run: python tools/install_export_templates.py --archive "$env:RUNNER_TEMP/export_templates.tpz"
+      - name: Import, compile, test, and boot
+        run: python tools/verify.py --godot "$env:RUNNER_TEMP/godot/Godot_v4.7.2-stable_win64_console.exe"
+      - name: Export and run actual Windows executable
+        run: python tools/export_windows.py --godot "$env:RUNNER_TEMP/godot/Godot_v4.7.2-stable_win64_console.exe" --output "$env:RUNNER_TEMP/portable" --source-revision "${{ github.sha }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VirtualLab-windows-x64
+          path: ${{ runner.temp }}/portable/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-verification
+          path: artifacts/

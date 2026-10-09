@@ -22,3 +22,5 @@ Pillow 11.3.0（https://pypi.org/project/pillow/11.3.0/ ，MIT-CMU）仅用于�
 PyYAML 6.0.3（https://pypi.org/project/PyYAML/6.0.3/ ，MIT）仅用于 Skill Creator 的项目 Skill 校验，在 tools/skill-requirements.txt 固定；安装于忽略的开发 venv，不进入运行时或 CI 求解依赖。
 
 烧灯音效 `assets/audio/lamp_burn.wav` 为本项目合成的原创声音，没有使用商家录音或采样库。使用已登记 MIT Godot Skill 的 `scripts/assets/make_sfx.py`，hit preset、seed=47、duration=0.26 s、peak=-5 dBFS；运行时仅使用本地 PCM WAV。重新生成命令见 Phase 3 改进验收文档。火星、闪光、烟雾均由原创 Godot 几何与材质生成。
+
+Windows 便携包使用官方 4.7.2-stable Windows x64 release template，压缩包 SHA256 固定于 `tools/install_export_templates.py`。`licenses/Godot-LICENSE.txt` 和 `Godot-COPYRIGHT.txt` 原样取自官方 `4.7.2-stable` 标签；与字体 OFL 一起放入便携 ZIP。GUT、Skill、Blender 源文件、测试及用户参考照片均不随 EXE 分发。

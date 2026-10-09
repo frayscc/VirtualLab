@@ -10,7 +10,7 @@ Phase 0–2 已提交。用户于 2026-10-09 授权 Phase 3，并追加仪表表
 - GUI 改动启动可见窗口，实测鼠标/键盘并截图；真人课堂验收另列，不能以 headless 成功替代。
 - 第三方固定版本与来源、保留许可证，更新 THIRD_PARTY.md；禁止 CDN、运行时网络下载及未授权素材。
 - 不提交 `.godot`、`.tools`、临时日志/构建缓存、gda harness。gda daemon 验证后 stop + uninstall。
-- Windows 导出、核显性能与离线便携程序在 Phase 5 验收，不得提前声称通过。
+- 用户于 2026-10-09 验收 Phase 3 并明确授权导出 Windows exe、发布 GitHub Release；可发布 Phase 3 试用版。完整 Windows GUI、核显性能与课堂回归仍在 Phase 5 验收，不得用无界面检查代替。
 - 项目 Skills 依 Skill Creator 流程按实际阶段完善，规划见 docs/TOOLCHAIN.md；不提交空壳 Skill。
 
 用户已明确改用十张实物商品图为主要外观依据，优先级高于旧教材 PDF。参见 docs/PRODUCT_MODEL_ACCEPTANCE.md；按图中标注尺寸校准仪表和变阻器，其余尺寸为原型估计。商品图仅内部参照，不直接作为纹理或发行素材。
