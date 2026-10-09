@@ -4,6 +4,7 @@ SI metres, Blender Z-up -> glTF/Godot Y-up. No PDF images or external textures.
 import bpy
 import math
 import json
+import sys
 from pathlib import Path
 from mathutils import Vector
 
@@ -378,6 +379,8 @@ def rheostat():
     screw('SliderScrew',(0,-.0095,.002),slider,'y')
 
 
+METER_SCALE=json.loads((OUTPUT/"meter_scale.json").read_text())
+
 def meter(kind):
     base(.095,.13,.010)
     # 20-degree slope, back aligned with the rear edge of the rectangular base.
@@ -390,7 +393,7 @@ def meter(kind):
     bpy.context.view_layer.objects.active=obj;bpy.ops.object.modifier_apply(modifier=bevel.name)
     dial=empty('DialMount',(0,-.022,.015));dial.rotation_euler.x=-math.radians(20)
     box('FaceSeat',(.090,.003,.081),(0,.001,.0395),'base',.001,dial)
-    decal('PrintedScale',(.086,.077),(0,-.001,.0395),kind+'_dial','front',dial)
+    decal('PrintedScale',(METER_SCALE['width'],METER_SCALE['height']),(0,-.001,METER_SCALE['face_center_y']),kind+'_dial','front',dial)
     # Thin chrome rim and transparent cover, no opaque slab over the scale.
     for x in [-.045,.045]:box('BezelSide',(.0015,.002,.082),(x,-.003,.0395),'silver',.0004,dial)
     for z in [-.001,.080]:box('BezelEdge',(.091,.002,.0015),(0,-.003,z),'silver',.0004,dial)
@@ -398,8 +401,8 @@ def meter(kind):
     decal('CoverGlass',(.089,.080),(0,-.0048,.0395),'cover','front',cover)
     for x in [-.045,.045]:
         for z in [.002,.076]:box('CoverClip',(.0018,.002,.004),(x,-.004,z),'cover',.0004,cover)
-    pointer=empty('NeedlePivot',(0,-.004,.015),dial)
-    angle=math.radians(112)
+    pointer=empty('NeedlePivot',(0,-.004,METER_SCALE['pivot_y']),dial)
+    angle=math.radians(METER_SCALE['zero_degrees'])
     line('PointerBody',(0,0,0),(.033*math.cos(angle),0,.033*math.sin(angle)),.00018,'silver',pointer)
     line('RedTip',(.023*math.cos(angle),0,.023*math.sin(angle)),(.038*math.cos(angle),0,.038*math.sin(angle)),.00021,'pointer',pointer)
     cylinder('NeedleHub',.0022,.001,(0,0,0),'brass','y',pointer)
@@ -447,7 +450,13 @@ def consolidate(root):
         objects[0].name=parent+'__'+mat
 
 
+selected = set(sys.argv[sys.argv.index("--")+1:]) if "--" in sys.argv else set(SPECS)
+if selected != set(SPECS):
+    MANIFEST=json.loads((OUTPUT/"manifest.json").read_text())
+
 for KIND,(width,depth,height,builder) in SPECS.items():
+    if KIND not in selected:
+        continue
     ROOT=bpy.data.objects.new(KIND,None)
     bpy.context.collection.objects.link(ROOT)
     ROOT['units']='metres'
@@ -480,4 +489,5 @@ source = OUTPUT.parents[1] / 'tools/model_sources'
 source.mkdir(parents=True, exist_ok=True)
 (source / '.gdignore').touch()
 bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=str(source/'equipment_library.blend'))
+if selected == set(SPECS):
+    bpy.ops.wm.save_as_mainfile(filepath=str(source/'equipment_library.blend'))

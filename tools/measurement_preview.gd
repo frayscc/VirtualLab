@@ -50,13 +50,22 @@ func _run() -> void:
 	lab.world.rig.update_pose()
 	lab.session.select(lamp.id)
 	lab.electricity.flush()
-	if review_view in ["ammeter", "voltmeter"]:
+	if review_view == "calibration":
+		lab.electricity.set_parameter(source.id, "voltage", 6.0)
+		lab.electricity.set_parameter(rheostat.id, "position", 1.0)
+		lab.electricity.flush()
+	if review_view in ["ammeter", "voltmeter", "calibration"]:
 		lab.session.select(ammeter.id if review_view == "ammeter" else voltmeter.id)
 		lab.find_child("ReadMeter", true, false).pressed.emit()
-	elif review_view == "burned":
+	elif review_view in ["burned", "burn-smoke"]:
+		lab._inspect_selected()
 		lab.electricity.set_parameter(source.id, "voltage", 24.0)
 		lab.electricity.flush()
 		lab.electricity.advance(1.0)
+		if review_view == "burn-smoke":
+			lab.world.views[lamp.id].burn_effect.advance(0.35)
+	if review_view in ["ammeter", "voltmeter", "calibration"]:
+		await create_timer(1.2).timeout
 	await process_frame
 	await RenderingServer.frame_post_draw
 	print("QA view=", review_view, " A=", lab.electricity.latest.component_values[ammeter.id], " V=", lab.electricity.latest.component_values[voltmeter.id], " lamp=", lab.electricity.latest.component_values[lamp.id])

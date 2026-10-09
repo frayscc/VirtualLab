@@ -1,0 +1,10 @@
+{
+  "width": 0.086,
+  "height": 0.077,
+  "face_center_y": 0.0395,
+  "pivot_y": 0.015,
+  "zero_degrees": 112.0,
+  "sweep_degrees": 72.0,
+  "positive_intervals": 30,
+  "negative_intervals": 10
+}

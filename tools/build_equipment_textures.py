@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 import math
 import random
+import json
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'assets/textures/equipment'
@@ -28,19 +29,21 @@ for kind, unit, outer, inner in [
 ]:
     image=Image.new('RGB',(2048,2048),'#f1f3ec'); d=ImageDraw.Draw(image)
     d.rectangle((28,28,2020,2020),outline='#a4aaa7',width=3)
-    centre=(1024,1690)
-    # Negative sector plus 0..full scale. Pointer zero is at 112 degrees.
-    angles=[136,112,88,64,40]
-    for radius, values, number_radius in [(1120,outer,1270),(970,inner,845)]:
-        for i in range(81):
-            angle=math.radians(136-i*1.2)
-            length=72 if i%20==0 else 43 if i%5==0 else 25
-            a=(centre[0]+radius*math.cos(angle),centre[1]-radius*math.sin(angle))
-            b=(centre[0]+(radius-length)*math.cos(angle),centre[1]-(radius-length)*math.sin(angle))
-            d.line((a,b),fill='#111817',width=10 if length==72 else 7)
+    spec=json.loads((ROOT/'assets/models/meter_scale.json').read_text())
+    # Map a physical circle to the non-square face; same pivot/angles as the needle.
+    centre=(1024,(spec['face_center_y']+spec['height']/2-spec['pivot_y'])/spec['height']*2048)
+    def polar(radius, degrees):
+        angle=math.radians(degrees)
+        return (centre[0]+radius/spec['width']*2048*math.cos(angle),
+                centre[1]-radius/spec['height']*2048*math.sin(angle))
+    angles=[spec['zero_degrees']-i*spec['sweep_degrees']/3 for i in [-1,0,1,2,3]]
+    for radius, values, number_radius in [(.042,outer,.047),(.0365,inner,.0315)]:
+        for i in range(-spec['negative_intervals'],spec['positive_intervals']+1):
+            angle=spec['zero_degrees']-i*spec['sweep_degrees']/spec['positive_intervals']
+            length=.0027 if i%10==0 else .0016 if i%5==0 else .0010
+            d.line((polar(radius,angle),polar(radius-length,angle)),fill='#111817',width=10 if i%10==0 else 7)
         for angle, value in zip(angles,values):
-            a=math.radians(angle)
-            label(d,(centre[0]+number_radius*math.cos(a),centre[1]-number_radius*math.sin(a)),value,78)
+            label(d,polar(number_radius,angle),value,78)
     label(d,(1050,1150),unit,230)
     d.line((960,1280,1150,1280),fill='#111817',width=12)
     label(d,(275,1410),'J0407' if unit=='A' else 'J0408',56)

@@ -59,10 +59,10 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'])
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 91 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 98 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
-    if len(electricity_cases) < 47 or any(int(case.get('assertions', '0')) < 1 for case in cases):
+    if len(electricity_cases) < 49 or any(int(case.get('assertions', '0')) < 1 for case in cases):
         raise RuntimeError('Electricity tests are missing or a test has no assertions')
     wiring_cases = [case for case in cases if 'test_wiring.gd' in case.get('classname', '')]
     if len(wiring_cases) < 9:
@@ -70,9 +70,17 @@ def main():
     advanced_cases = [case for case in cases if 'test_advanced_equipment.gd' in case.get('classname', '')]
     if len(advanced_cases) < 9:
         raise RuntimeError('Phase 3 integration tests are missing')
+    refinements = [case for case in cases if 'test_classroom_refinements.gd' in case.get('classname', '')]
+    if len(refinements) < 5:
+        raise RuntimeError('Classroom refinement integration tests are missing')
     print(f'PASS GUT assertions: {len(cases)} tests')
     run('electricity_examples', [godot, '--headless', '--path', str(ROOT), '--script',
                                'res://tools/electricity_examples.gd'])
+    run('audio_burn', [godot, '--headless', '--path', str(ROOT), '--script',
+                       str(SKILL / 'scripts/core/dispatcher.gd'), 'inspect_audio',
+                       json.dumps({'audio_path': 'assets/audio/lamp_burn.wav', 'format': 'text',
+                                   'expect': {'not_silent': True, 'no_clipping': True,
+                                              'min_duration': 0.234, 'max_duration': 0.296}})])
     run('runtime', [godot, '--headless', '--debug', '--path', str(ROOT), '--quit-after', '120'])
     print('All project automated checks passed. GUI acceptance is a separate step.')
 

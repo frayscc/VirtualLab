@@ -20,6 +20,9 @@ var slider: Node3D
 var slider_origin: Vector3
 var filament: Node3D
 var burned: bool = false
+var meter_target: float = 0.0
+var meter_velocity: float = 0.0
+var burn_effect: LampBurnEffect
 var wiring_enabled: bool = false
 
 func setup(item: EquipmentState) -> void:
@@ -153,13 +156,46 @@ func set_meter(reading: Variant, full_scale: float) -> void:
 		return
 	meter_pivot.visible = reading != null
 	if reading != null and full_scale > 0.0:
-		meter_pivot.rotation.z = -deg_to_rad(72.0) * clampf(float(reading) / full_scale, -1.0 / 3.0, 1.055)
+		meter_target = MeterScale.rotation_for(float(reading), full_scale)
+	else:
+		meter_velocity = 0.0
+
+func _process(delta: float) -> void:
+	advance_meter(delta)
+
+func advance_meter(delta: float) -> void:
+	if meter_pivot == null or not meter_pivot.visible or not is_finite(delta) or delta <= 0.0:
+		return
+	if delta >= 3.0:
+		meter_pivot.rotation.z = meter_target
+		meter_velocity = 0.0
+		return
+	# Exact underdamped step solution, stable even at low frame rates.
+	var damping: float = 10.0
+	var frequency: float = 17.0
+	var displacement: float = meter_pivot.rotation.z - meter_target
+	var sine_term: float = (meter_velocity + damping * displacement) / frequency
+	var decay: float = exp(-damping * delta)
+	var cosine: float = cos(frequency * delta)
+	var sine: float = sin(frequency * delta)
+	var next: float = decay * (displacement * cosine + sine_term * sine)
+	meter_velocity = decay * ((-damping * displacement + frequency * sine_term) * cosine + (-damping * sine_term - frequency * displacement) * sine)
+	meter_pivot.rotation.z = clampf(meter_target + next, MeterScale.rotation_for(1.055, 1.0), MeterScale.rotation_for(-1.0 / 3.0, 1.0))
+	if absf(next) < 0.00001 and absf(meter_velocity) < 0.0001:
+		meter_pivot.rotation.z = meter_target
+		meter_velocity = 0.0
 
 func set_slider(value: float) -> void:
 	if slider != null:
 		slider.position = slider_origin + Vector3((clampf(value, 0.0, 1.0) - 0.5) * 0.09, 0, 0)
 
 func set_burned(value: bool) -> void:
+	if value and not burned:
+		burn_effect = LampBurnEffect.new()
+		add_child(burn_effect)
+	elif not value and is_instance_valid(burn_effect):
+		burn_effect.queue_free()
+		burn_effect = null
 	burned = value
 	if filament != null:
 		filament.visible = not value

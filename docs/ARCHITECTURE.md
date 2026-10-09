@@ -59,3 +59,9 @@ EquipmentView 读取 reading/range 映射指针，原始零角112°、满刻度4
 ElectricitySession.advance(dt) 在确定功率下积分超额电能；failure_energy 为阈值，burned 为元件状态。烧断后 Topology 不生成灯泡导电支路，Presentation 隐藏灯丝与灯光。移动、开关与降低电压不清除累计，更换才重置，删除清理；无效dt忽略，极大dt能量饱和有限阈值。这是每帧稳态求解加教学故障累计，不是瞬态电路或完整热模型。
 
 Core 不增加电学开关/烧坏概念。Presentation 投影识别闸刀/手柄与滑片，底座拾取仍用于摆放；滑片拖动使用水平平面与器材局部X轴，不改变端子身份。电气变更由adapter统一标记dirty。
+
+## Phase 3 反馈改进
+
+`assets/models/meter_scale.json` 定义表盘尺寸、印刷中心/指针轴心、零角和扫角，Blender、Pillow 和 MeterScale 共用。纹理按物理圆投影到长方形面板，避免椭圆拉伸；每档正向30格。指针目标值消费 reading/range，EquipmentView 用精确阻尼振子步进更新显示，不改变求解结果。LampBurnEffect 仅在未烧断→烧断边沿创建，短时播放本地声音及几何反馈，重复求解不重复播放，结束或换灯销毁。
+
+非理想开关仍写入已支持的电气电阻参数；0表示理想A/电源，V的0表示无限输入电阻。ElectricitySession 记忆切回前的正电阻，删除实例同时清除。滑片拾取与拖动使用滑片顶部同一高度平面，并在UI边界吸附0/1，不给物理模型添加假小电阻。

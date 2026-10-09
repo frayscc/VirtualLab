@@ -356,7 +356,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			var hit: Variant = _slider_point(pointer, slider_drag)
 			if hit is Vector3:
 				var position_x: float = views[slider_drag].to_local(hit).x + slider_offset
-				electricity.set_parameter(slider_drag, "position", clampf((position_x + 0.045) / 0.09, 0.0, 1.0))
+				var fraction: float = clampf((position_x + 0.045) / 0.09, 0.0, 1.0)
+				fraction = 0.0 if fraction <= 0.015 else 1.0 if fraction >= 0.985 else fraction
+				electricity.set_parameter(slider_drag, "position", fraction)
 		elif not drag_id.is_empty():
 			var point: Variant = table_point(pointer)
 			if point is Vector3:
@@ -413,5 +415,5 @@ func pick_slider(id: String, screen: Vector2) -> bool:
 	return views[id].slider != null and rig.camera.unproject_position(views[id].slider.to_global(Vector3(0, 0.007, 0))).distance_to(screen) < 12.0
 
 func _slider_point(screen: Vector2, id: String) -> Variant:
-	var plane: Plane = Plane(Vector3.UP, views[id].slider.global_position.y)
+	var plane: Plane = Plane(Vector3.UP, views[id].slider.global_position.y + 0.007)
 	return plane.intersects_ray(rig.camera.project_ray_origin(screen), rig.camera.project_ray_normal(screen))

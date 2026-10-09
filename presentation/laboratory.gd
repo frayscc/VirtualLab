@@ -15,6 +15,11 @@ var read_button: Button
 var return_reading: Button
 var meter_measurement: Label
 var slider_controls: VBoxContainer
+var slider_resistances: Label
+var ideal_controls: VBoxContainer
+var ideal_check: CheckButton
+var impedance_label: Label
+var impedance_input: SpinBox
 var slider_input: HSlider
 var replace_button: Button
 var parameter_key: String = ""
@@ -178,6 +183,28 @@ func build_ui() -> void:
 	slider_input.custom_minimum_size.y = 32
 	slider_input.value_changed.connect(_change_slider)
 	slider_controls.add_child(slider_input)
+	slider_resistances = label("", 13)
+	slider_controls.add_child(slider_resistances)
+	var endpoint_row: HBoxContainer = HBoxContainer.new()
+	slider_controls.add_child(endpoint_row)
+	button(endpoint_row, "到左端 0", _change_slider.bind(0.0), "SliderLeft")
+	button(endpoint_row, "到右端 1", _change_slider.bind(1.0), "SliderRight")
+	ideal_controls = VBoxContainer.new()
+	electrical_controls.add_child(ideal_controls)
+	ideal_check = CheckButton.new()
+	ideal_check.name = "IdealModel"
+	ideal_check.focus_mode = Control.FOCUS_NONE
+	ideal_check.toggled.connect(_change_ideal)
+	ideal_controls.add_child(ideal_check)
+	impedance_label = label("", 13)
+	ideal_controls.add_child(impedance_label)
+	impedance_input = SpinBox.new()
+	impedance_input.name = "ModelResistance"
+	impedance_input.min_value = 0.001
+	impedance_input.max_value = 1e9
+	impedance_input.step = 0.001
+	impedance_input.value_changed.connect(_change_impedance)
+	ideal_controls.add_child(impedance_input)
 	meter_measurement = label("", 22)
 	meter_measurement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	electrical_controls.add_child(meter_measurement)
@@ -383,7 +410,19 @@ func _refresh_electrical(id: String) -> void:
 	meter_measurement.visible = is_meter
 	slider_controls.visible = component.kind == "rheostat"
 	if slider_controls.visible:
-		slider_input.set_value_no_signal(component.value("position", 0.5))
+		var fraction: float = component.value("position", 0.5)
+		slider_input.set_value_no_signal(fraction)
+		slider_resistances.text = "A–滑片 %.2f Ω\nB–滑片 %.2f Ω" % [component.value("resistance", 20.0) * fraction, component.value("resistance", 20.0) * (1.0 - fraction)]
+	var impedance_key: String = electricity.resistance_key(id)
+	ideal_controls.visible = not impedance_key.is_empty()
+	if ideal_controls.visible:
+		var ideal: bool = component.value(impedance_key, 0.0) == 0.0
+		ideal_check.text = {"source": "理想电源（无内阻）", "ammeter": "理想电流表", "voltmeter": "理想电压表"}[component.kind]
+		ideal_check.set_pressed_no_signal(ideal)
+		impedance_label.text = {"source": "电源组总内阻 / Ω", "ammeter": "电表串联内阻 / Ω", "voltmeter": "电表输入电阻 / Ω"}[component.kind]
+		impedance_label.visible = not ideal
+		impedance_input.visible = not ideal
+		impedance_input.set_value_no_signal(component.value(impedance_key, 0.001) if not ideal else 0.001)
 	replace_button.visible = component.kind == "lamp" and component.parameters.get("burned", false)
 	switch_button.visible = is_switch
 	switch_button.text = "断开开关" if component.parameters.get("closed", false) else "闭合开关"
@@ -392,7 +431,7 @@ func _refresh_electrical(id: String) -> void:
 	if not is_switch and not is_meter:
 		parameter_input.min_value = 0.1 if component.kind == "lamp" else 0.0
 		parameter_input.max_value = 24.0 if component.kind == "source" else 10000.0
-		parameter_label.text = "电压 / V" if component.kind == "source" else "仿真电阻 / Ω"
+		parameter_label.text = ("电动势 / V" if component.value("internal_resistance", 0.0) > 0.0 else "电压 / V") if component.kind == "source" else "仿真电阻 / Ω"
 		var key: String = "voltage" if component.kind == "source" else "resistance"
 		parameter_input.set_value_no_signal(float(component.parameters.get(key, 0.0)))
 		parameter_key = key
@@ -400,6 +439,8 @@ func _refresh_electrical(id: String) -> void:
 	if is_meter:
 		var unit: String = "A" if component.kind == "ammeter" else "V"
 		meter_measurement.text = "%s %s\n量程 %s %s" % [_number(values.get("reading")), unit, _number(values.get("range")), unit]
+		if values.get("range") != null:
+			meter_measurement.text += "\n分度值 %s %s" % [_number(float(values.range) / 30.0), unit]
 		for diagnostic: Dictionary in electricity.latest.diagnostics:
 			if diagnostic.get("component_id") == id:
 				meter_measurement.text += "\n" + _diagnostic_text(diagnostic.get("code", ""))
@@ -425,7 +466,7 @@ func _on_result(result: CircuitResult) -> void:
 		status.text = "接线模式 · 点击两个接线柱连接；点击导线后 Delete 删除。"
 
 func _diagnostic_text(code: String) -> String:
-	return {"meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
+	return {"meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
 
 func _change_slider(value: float) -> void:
 	electricity.set_parameter(session.selected_id, "position", value)
@@ -467,3 +508,11 @@ func _exit_reading() -> void:
 	world.rig.camera.fov = saved_camera.fov
 	world.rig.update_pose()
 	_refresh_electrical(session.selected_id)
+
+func _change_ideal(ideal: bool) -> void:
+	electricity.set_ideal(session.selected_id, ideal)
+
+func _change_impedance(value: float) -> void:
+	var key: String = electricity.resistance_key(session.selected_id)
+	if not key.is_empty() and not ideal_check.button_pressed:
+		electricity.set_parameter(session.selected_id, key, value)

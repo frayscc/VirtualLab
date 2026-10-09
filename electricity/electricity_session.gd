@@ -19,6 +19,7 @@ var latest: CircuitResult = CircuitResult.new()
 var solver: DCSolver = DCSolver.new()
 var dirty: bool = true
 var solve_count: int = 0
+var nonideal_resistance: Dictionary[String, float] = {}
 var overload_energy: Dictionary[String, float] = {}
 var _cell_counts: Dictionary[String, int] = {}
 
@@ -59,6 +60,7 @@ func _remove(id: String) -> void:
 		circuit.remove_component(id)
 		_cell_counts.erase(id)
 		overload_energy.erase(id)
+		nonideal_resistance.erase(id)
 		dirty = true
 		topology_changed.emit()
 
@@ -133,3 +135,18 @@ func replace_lamp(id: String) -> void:
 	if circuit.components.has(id) and circuit.components[id].kind == "lamp":
 		overload_energy[id] = 0.0
 		set_parameter(id, "burned", false)
+
+func resistance_key(id: String) -> String:
+	if not circuit.components.has(id):
+		return ""
+	return {"source": "internal_resistance", "ammeter": "resistance", "voltmeter": "input_resistance"}.get(circuit.components[id].kind, "")
+
+func set_ideal(id: String, ideal: bool) -> void:
+	var key: String = resistance_key(id)
+	if key.is_empty():
+		return
+	var current: float = circuit.components[id].value(key, 0.0)
+	if current > 0.0:
+		nonideal_resistance[id] = current
+	var fallback: float = {"source": 0.5, "ammeter": 0.1, "voltmeter": 3000.0}[circuit.components[id].kind]
+	set_parameter(id, key, 0.0 if ideal else nonideal_resistance.get(id, fallback))
