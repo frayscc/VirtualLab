@@ -79,14 +79,23 @@ var result: CircuitResult = DCSolver.new().solve(circuit)
 
 CLI 手算示例入口 `tools/electricity_examples.gd` 输出 JSON，验证命令见 PHASE1_ACCEPTANCE.md。JSON 仅为开发输出，未添加实验存档格式或保存加载 UI。
 
-## 下一阶段边界
+## 阶段边界
 
-Phase 2 才接入 EquipmentState/模型端子的适配器、三维自由接线、实时求解调度与读数/灯光。当前界面没有运行电路按钮，外观操作不会触发电气计算。Phase 3 提供仪表与滑片实际鼠标操作；Phase 4 提供版本化实验 JSON、迁移与保存加载测试。
+Phase 2 已接入 EquipmentState/模型端子的适配器、三维自由接线与实时求解。Phase 3 已提供仪表与滑片实际鼠标操作；电气变更每帧自动计算，无需运行按钮。Phase 4 提供版本化实验 JSON、迁移与保存加载测试。
 
 ## Phase 2 三维适配默认值
 
-ElectricitySession 观察 LabSession；仅电源、灯泡、开关、定值电阻绑定电气实例。端子映射：电源实物 positive/negative → p/n，其他 left/right → a/b。电源默认 2 节 × 1.5 V；改变节数重置到对应标称电压，也可单独设置 0–24 V。灯泡默认恒阻 6 Ω、额定功率 1.5 W；定阻默认 10 Ω；开关默认断开。
+ElectricitySession 观察 LabSession；Phase 2 当时仅电源、灯泡、开关、定值电阻绑定电气实例，Phase 3 已扩展到七类。端子映射：电源实物 positive/negative → p/n，其他 left/right → a/b。电源默认 2 节 × 1.5 V；改变节数重置到对应标称电压，也可单独设置 0–24 V。灯泡默认恒阻 6 Ω、额定功率 1.5 W；定阻默认 10 Ω；开关默认断开。
 
 右侧仿真参数是本阶段计算依据，改动电阻参数不重绘已制作的 10 Ω 铭牌和色环（后续应提供对应规格模型）。UI 的 I/P 按首端到末端显示；电源供电时 I/P 为负，表示电源输出能量。灯泡亮度输入由 DCSolver 的 power/rated_power 得到，Presentation 仅显示。错误或未知亮度熄灭光源，不延用旧结果。
 
-接线、参数和删除只标记 dirty，由每帧 flush 一次计算；几何移动/旋转不改拓扑、不触发求解。仪表与四端变阻器数值模型仍有 Phase 1 独立测试，但三维行为留待 Phase 3，不提供虚构读数。
+接线、参数和删除只标记 dirty，由每帧 flush 一次计算；几何移动/旋转不改拓扑、不触发求解。仪表与四端变阻器在 Phase 1 建立独立数值测试，Phase 3 完成了三维行为。
+
+## Phase 3 三接线柱仪表与灯泡故障
+
+- 七类器材全部接通。three_terminal=true 的仪表使用 low/n/high，低/高档 A:0.6/3、V:3/15，旧二端 p/n 和 range 参数保留。已有实例不能切换端子布局，应删除后重建。
+- 两输入共用负柱的理想仪表：A是两个独立0 V支路，V默认无限输入电阻（可选有限 input_resistance）。负柱和唯一量程柱接线完整才读对应支路电流/电位差；同时接两档产生 meter_multiple_ranges，不虚构合并示数。
+- reading 保留有符号真实值，range/active_port 表示量程；机械针截在边界，未知隐藏。支持 meter_reversed、meter_over_range、measurement_undefined，未模拟真实分流器表头及接两档造成的损伤。
+- lamp 新增 burned:bool、failure_energy:J（默认3 J，必须有限正值）。烧断无电导，I/P/brightness=0，端子不变，电压仍可测。
+- E_excess=∫max(P−P_rated,0)dt，无冷却；累计达到阈值烧断。3 V /6 Ω是1.5 W，长期不积累；6 V /6 Ω是6 W，超额4.5 W，约2/3 s达3 J。降低电压不能修复，更换才恢复。
+- 这是课堂过载/断路展示的显式教学参数，不预测材料热传导、烧断温度或真实寿命。仪表超量程仅提示，不烧表。

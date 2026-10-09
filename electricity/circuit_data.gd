@@ -54,7 +54,7 @@ func set_parameters(component_id: String, values: Dictionary) -> bool:
 		return false
 	var old: CircuitComponent = components[component_id]
 	var replacement: CircuitComponent = CircuitComponent.new(old.id, old.kind, values)
-	if not replacement.validation_error().is_empty():
+	if not replacement.validation_error().is_empty() or replacement.terminal_ids() != old.terminal_ids():
 		return false
 	components[component_id] = replacement
 	revision += 1

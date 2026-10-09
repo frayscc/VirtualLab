@@ -19,9 +19,14 @@ func _init(instance_id: String = "", component_kind: String = "", values: Dictio
 func terminal(key: String) -> String:
 	return id + "::" + key
 
+func terminal_keys() -> Array:
+	if kind in ["ammeter", "voltmeter"] and parameters.get("three_terminal", false):
+		return ["low", "n", "high"]
+	return KEYS.get(kind, [])
+
 func terminal_ids() -> Array[String]:
 	var ids: Array[String] = []
-	for key: String in KEYS.get(kind, []):
+	for key: String in terminal_keys():
 		ids.append(terminal(key))
 	return ids
 
@@ -35,8 +40,9 @@ func validation_error() -> String:
 		if not key is String:
 			return "invalid_parameter"
 		var raw: Variant = parameters[key]
-		if key == "closed":
-			if kind != "switch" or not raw is bool:
+		if key in ["closed", "burned", "three_terminal"]:
+			var expected_kind: bool = (key == "closed" and kind == "switch") or (key == "burned" and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
+			if not expected_kind or not raw is bool:
 				return "invalid_parameter"
 			continue
 		if not raw is float and not raw is int:
@@ -47,10 +53,10 @@ func validation_error() -> String:
 	match kind:
 		"source": allowed = ["voltage", "internal_resistance"]
 		"resistor": allowed = ["resistance"]
-		"lamp": allowed = ["resistance", "rated_power"]
+		"lamp": allowed = ["resistance", "rated_power", "burned", "failure_energy"]
 		"switch": allowed = ["closed", "on_resistance"]
-		"ammeter": allowed = ["resistance", "range"]
-		"voltmeter": allowed = ["input_resistance", "range"]
+		"ammeter": allowed = ["resistance", "range", "three_terminal", "low_range", "high_range"]
+		"voltmeter": allowed = ["input_resistance", "range", "three_terminal", "low_range", "high_range"]
 		"rheostat": allowed = ["resistance", "position"]
 	for key: String in parameters:
 		if not allowed.has(key):
@@ -65,6 +71,11 @@ func validation_error() -> String:
 		return "invalid_slider_position"
 	if kind in ["ammeter", "voltmeter"] and (value("range", 3.0) < 1e-9 or value("range", 3.0) > 1e6):
 		return "invalid_range"
+	if kind == "lamp" and (value("failure_energy", 3.0) <= 0.0 or value("failure_energy", 3.0) > 1e12):
+		return "invalid_failure_energy"
+	for key: String in ["low_range", "high_range"]:
+		if parameters.has(key) and (value(key, 1.0) < 1e-9 or value(key, 1.0) > 1e6):
+			return "invalid_range"
 	if kind == "lamp" and (value("rated_power", 1.5) < 1e-9 or value("rated_power", 1.5) > 1e12 or value("resistance", 10.0) <= 0.0):
 		return "invalid_lamp_rating"
 	return ""

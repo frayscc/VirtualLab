@@ -9,6 +9,14 @@ var parameter_label: Label
 var parameter_input: SpinBox
 var switch_button: Button
 var wire_delete: Button
+var reading_id: String = ""
+var saved_camera: Dictionary = {}
+var read_button: Button
+var return_reading: Button
+var meter_measurement: Label
+var slider_controls: VBoxContainer
+var slider_input: HSlider
+var replace_button: Button
 var parameter_key: String = ""
 var world: LabWorld
 var viewport_container: SubViewportContainer
@@ -36,6 +44,7 @@ func _ready() -> void:
 	world.connection_hint.connect(_on_connection_hint)
 	world.wire_selection_changed.connect(_on_wire_selection)
 	world.equipment_activated.connect(electricity.toggle_switch)
+	world.reading_exit_requested.connect(_exit_reading)
 	session.selection_changed.connect(_refresh_properties)
 	session.equipment_changed.connect(_on_equipment_changed)
 	session.equipment_added.connect(_on_equipment_added)
@@ -65,7 +74,7 @@ func build_ui() -> void:
 	var title: Label = label("VirtualLab  /  电学实验室", 24)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar.add_child(title)
-	toolbar.add_child(label("PHASE 2 · 自由接线", 14))
+	toolbar.add_child(label("PHASE 3 · 电学测量", 14))
 	wiring_button = button(toolbar, "接线模式 [W]", _toggle_wiring, "WiringMode")
 	wiring_button.toggle_mode = true
 	wiring_button.size_flags_horizontal = Control.SIZE_FILL
@@ -98,7 +107,7 @@ func build_ui() -> void:
 		wire_choice.add_item(caption_text)
 	wire_choice.item_selected.connect(_change_wire_color)
 	library.add_child(wire_choice)
-	library.add_child(label("电源 / 灯泡 / 开关 / 电阻可接线。\n仪表与变阻器暂供外观查看。", 13))
+	library.add_child(label("七类器材均可接线。\n接线前先核对量程。", 13))
 	var centre: VBoxContainer = VBoxContainer.new()
 	centre.name = "ViewColumn"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -156,6 +165,25 @@ func build_ui() -> void:
 	parameter_input.value_changed.connect(_change_parameter)
 	electrical_controls.add_child(parameter_input)
 	switch_button = button(electrical_controls, "闭合开关", _toggle_selected_switch, "ToggleSwitch")
+	replace_button = button(electrical_controls, "更换烧坏的灯泡", _replace_lamp, "ReplaceLamp")
+	slider_controls = VBoxContainer.new()
+	slider_controls.name = "SliderControls"
+	electrical_controls.add_child(slider_controls)
+	slider_controls.add_child(label("滑片位置 · 左端 0 / 右端 1", 13))
+	slider_input = HSlider.new()
+	slider_input.name = "RheostatPosition"
+	slider_input.min_value = 0.0
+	slider_input.max_value = 1.0
+	slider_input.step = 0.01
+	slider_input.custom_minimum_size.y = 32
+	slider_input.value_changed.connect(_change_slider)
+	slider_controls.add_child(slider_input)
+	meter_measurement = label("", 22)
+	meter_measurement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	electrical_controls.add_child(meter_measurement)
+	read_button = button(electrical_controls, "表盘读数特写", _enter_reading, "ReadMeter")
+	return_reading = button(electrical_controls, "返回实验台 [Esc]", _exit_reading, "ReturnReading")
+	return_reading.visible = false
 	wire_delete = button(inspector, "删除选中导线", _delete_wire, "DeleteWire")
 	wire_delete.visible = false
 	var rotate_row: HBoxContainer = HBoxContainer.new()
@@ -164,7 +192,7 @@ func build_ui() -> void:
 	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
 	button(inspector, "近看器材", _inspect_selected, "InspectEquipment")
 	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
-	inspector.add_child(label("W  切换接线 / 摆放\nR  旋转 15°\nDelete  删除器材 / 导线\nEsc  取消接线与选择\n空格 / 双击  操作开关\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
+	inspector.add_child(label("W  切换接线 / 摆放\nR  旋转 15°\nDelete  删除器材 / 导线\nEsc  取消接线与选择\n单击闸刀 / 空格  操作开关\n拖动滑片  调节变阻器\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
 	status = label("准备就绪 · 从左侧添加器材开始。", 14)
 	column.add_child(status)
 	reset_dialog = ConfirmationDialog.new()
@@ -212,6 +240,7 @@ func panel(parent: Node, width: float) -> VBoxContainer:
 	return contents
 
 func _add_equipment(definition: EquipmentDefinition) -> void:
+	_exit_reading()
 	var chosen: EquipmentDefinition = definition
 	if definition.kind == &"supply":
 		chosen = EquipmentCatalog.supply_definition(supply_choice.selected + 1)
@@ -225,12 +254,15 @@ func _delete_selected() -> void:
 	session.remove_equipment(session.selected_id)
 
 func _reset_camera() -> void:
+	_exit_reading()
 	world.rig.reset_view()
 
 func _request_reset() -> void:
 	reset_dialog.popup_centered(Vector2i(380, 160))
 
 func _on_equipment_changed(item: EquipmentState) -> void:
+	if item.id == reading_id:
+		_focus_meter(item.id)
 	if item.id == session.selected_id:
 		_refresh_properties(item.id)
 
@@ -239,10 +271,14 @@ func _on_equipment_added(_item: EquipmentState) -> void:
 	status.text = "器材已添加 · 左键拖动摆放，R 旋转，Delete 删除。"
 
 func _on_equipment_removed(_id: String) -> void:
+	if _id == reading_id:
+		_exit_reading()
 	counter.text = "%d / 40 件" % session.equipment.size()
 	status.text = "器材已移除。"
 
 func _refresh_properties(id: String) -> void:
+	if not reading_id.is_empty() and id != reading_id:
+		_exit_reading()
 	var selected: bool = session.equipment.has(id)
 	rotate_left.disabled = not selected
 	rotate_right.disabled = not selected
@@ -266,6 +302,7 @@ func _input(event: InputEvent) -> void:
 			world.cancel_interaction(button_event.button_index)
 
 func _inspect_selected() -> void:
+	_exit_reading()
 	if not session.equipment.has(session.selected_id):
 		status.text = "请先选择一件器材。"
 		return
@@ -296,8 +333,10 @@ func _change_cell_count(index: int) -> void:
 
 func _process(_delta: float) -> void:
 	electricity.flush()
+	electricity.advance(_delta)
 
 func _toggle_wiring() -> void:
+	_exit_reading()
 	world.set_wiring_mode(not world.wiring_mode)
 
 func _on_wiring_mode(enabled: bool) -> void:
@@ -338,11 +377,19 @@ func _refresh_electrical(id: String) -> void:
 		return
 	var component: CircuitComponent = electricity.circuit.components[id]
 	var is_switch: bool = component.kind == "switch"
+	var is_meter: bool = component.kind in ["ammeter", "voltmeter"]
+	read_button.visible = is_meter and reading_id.is_empty()
+	return_reading.visible = is_meter and not reading_id.is_empty()
+	meter_measurement.visible = is_meter
+	slider_controls.visible = component.kind == "rheostat"
+	if slider_controls.visible:
+		slider_input.set_value_no_signal(component.value("position", 0.5))
+	replace_button.visible = component.kind == "lamp" and component.parameters.get("burned", false)
 	switch_button.visible = is_switch
 	switch_button.text = "断开开关" if component.parameters.get("closed", false) else "闭合开关"
-	parameter_input.visible = not is_switch
-	parameter_label.visible = not is_switch
-	if not is_switch:
+	parameter_input.visible = not is_switch and not is_meter
+	parameter_label.visible = not is_switch and not is_meter
+	if not is_switch and not is_meter:
 		parameter_input.min_value = 0.1 if component.kind == "lamp" else 0.0
 		parameter_input.max_value = 24.0 if component.kind == "source" else 10000.0
 		parameter_label.text = "电压 / V" if component.kind == "source" else "仿真电阻 / Ω"
@@ -350,7 +397,13 @@ func _refresh_electrical(id: String) -> void:
 		parameter_input.set_value_no_signal(float(component.parameters.get(key, 0.0)))
 		parameter_key = key
 	var values: Dictionary = electricity.latest.component_values.get(id, {})
-	measurement.text = "%s\nU  %s V\nI  %s A\nP  %s W" % ["正极 → 负极" if component.kind == "source" else "A → B", _number(values.get("voltage")), _number(values.get("current")), _number(values.get("power"))]
+	if is_meter:
+		var unit: String = "A" if component.kind == "ammeter" else "V"
+		meter_measurement.text = "%s %s\n量程 %s %s" % [_number(values.get("reading")), unit, _number(values.get("range")), unit]
+		for diagnostic: Dictionary in electricity.latest.diagnostics:
+			if diagnostic.get("component_id") == id:
+				meter_measurement.text += "\n" + _diagnostic_text(diagnostic.get("code", ""))
+	measurement.text = "%s\nU  %s V\nI  %s A\nP  %s W" % ["量程柱 → 负极" if is_meter else "正极 → 负极" if component.kind == "source" else "A → B", _number(values.get("voltage")), _number(values.get("current")), _number(values.get("power"))]
 
 func _number(value: Variant) -> String:
 	return "未确定" if value == null else "%.4f" % float(value)
@@ -358,11 +411,59 @@ func _number(value: Variant) -> String:
 func _on_result(result: CircuitResult) -> void:
 	_refresh_electrical(session.selected_id)
 	counter.text = "%d 件 · %d 条线" % [session.equipment.size(), electricity.circuit.wires.size()]
-	status.text = "已计算直流电路 · 接线模式点击两个接线柱，摆放模式双击开关。"
+	status.text = "已计算直流电路 · 接线模式点击两个接线柱，摆放模式单击闸刀。"
 	for diagnostic: Dictionary in result.diagnostics:
 		if diagnostic.get("severity") == "error":
 			var code: String = diagnostic.get("code", "")
 			status.text = "电源短路 · 请移除短接导线。" if code == "source_short" else "电路无法求解 · 请检查连接与电源。"
 			return
+	for diagnostic: Dictionary in result.diagnostics:
+		if diagnostic.get("severity") == "warning":
+			status.text = _diagnostic_text(diagnostic.get("code", ""))
+			return
 	if world.wiring_mode:
 		status.text = "接线模式 · 点击两个接线柱连接；点击导线后 Delete 删除。"
+
+func _diagnostic_text(code: String) -> String:
+	return {"meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
+
+func _change_slider(value: float) -> void:
+	electricity.set_parameter(session.selected_id, "position", value)
+
+func _replace_lamp() -> void:
+	electricity.replace_lamp(session.selected_id)
+
+func _enter_reading() -> void:
+	var id: String = session.selected_id
+	if not reading_id.is_empty() or not session.equipment.has(id) or session.equipment[id].definition.kind not in [&"ammeter", &"voltmeter"]:
+		return
+	var rig: OrbitCamera = world.rig
+	saved_camera = {"target": rig.target, "distance": rig.distance, "azimuth": rig.azimuth, "elevation": rig.elevation, "fov": rig.camera.fov}
+	reading_id = id
+	world.set_wiring_mode(false)
+	world.reading_mode = true
+	_focus_meter(id)
+	_refresh_electrical(id)
+
+func _focus_meter(id: String) -> void:
+	var rig: OrbitCamera = world.rig
+	var dial: Node3D = world.views[id].model.find_child("*__DialMount", true, false) as Node3D
+	rig.target = dial.to_global(Vector3(0, 0.04, 0.008))
+	rig.distance = 0.19
+	rig.camera.fov = 32.0
+	rig.azimuth = session.equipment[id].yaw
+	rig.elevation = deg_to_rad(20.0)
+	rig.update_pose()
+
+func _exit_reading() -> void:
+	if reading_id.is_empty():
+		return
+	reading_id = ""
+	world.reading_mode = false
+	world.rig.target = saved_camera.target
+	world.rig.distance = saved_camera.distance
+	world.rig.azimuth = saved_camera.azimuth
+	world.rig.elevation = saved_camera.elevation
+	world.rig.camera.fov = saved_camera.fov
+	world.rig.update_pose()
+	_refresh_electrical(session.selected_id)

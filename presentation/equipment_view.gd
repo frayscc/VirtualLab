@@ -15,6 +15,11 @@ var lamp_light: OmniLight3D
 var lamp_surface: StandardMaterial3D
 var lamp_glow: MeshInstance3D
 var brightness: float = 0.0
+var meter_pivot: Node3D
+var slider: Node3D
+var slider_origin: Vector3
+var filament: Node3D
+var burned: bool = false
 var wiring_enabled: bool = false
 
 func setup(item: EquipmentState) -> void:
@@ -29,6 +34,9 @@ func _rebuild() -> void:
 	lamp_light = null
 	lamp_surface = null
 	lamp_glow = null
+	meter_pivot = null
+	slider = null
+	filament = null
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -60,7 +68,14 @@ func _rebuild() -> void:
 		switch_pivot = model.find_child("switch__KnifePivot", true, false) as Node3D
 		if switch_pivot != null:
 			switch_open_rotation = switch_pivot.rotation
+	if item.definition.kind in [&"ammeter", &"voltmeter"]:
+		meter_pivot = model.find_child("*__NeedlePivot", true, false) as Node3D
+	if item.definition.kind == &"rheostat":
+		slider = model.find_child("*__Slider", true, false) as Node3D
+		if slider != null:
+			slider_origin = slider.position
 	if item.definition.kind == &"bulb":
+		filament = model.find_child("*__Tungsten_Filament", true, false) as Node3D
 		var sphere: SphereMesh = SphereMesh.new()
 		sphere.radius = 0.0045
 		sphere.height = 0.009
@@ -86,7 +101,7 @@ func _build_terminals() -> void:
 		terminal.name = "Connection_" + key
 		anchor.add_child(terminal)
 		terminal.position = Vector3(0, 0.0196, 0)
-		terminal.setup(state.id + "::" + key, "正极 +" if key == "p" else "负极 −" if key == "n" else "A" if key == "a" else "B")
+		terminal.setup(state.id + "::" + key, _terminal_caption(key))
 		terminal.visible = wiring_enabled
 		terminals[key] = terminal
 
@@ -122,3 +137,31 @@ func set_selected(value: bool) -> void:
 func set_hovered(value: bool) -> void:
 	hovered = value
 	hover_ring.visible = value
+
+func _terminal_caption(key: String) -> String:
+	if state.definition.kind in [&"ammeter", &"voltmeter"]:
+		var unit: String = "A" if state.definition.kind == &"ammeter" else "V"
+		if key == "n":
+			return "负极 −"
+		if key == "low":
+			return ("0.6" if unit == "A" else "3") + " " + unit
+		return ("3" if unit == "A" else "15") + " " + unit
+	return {"p": "正极 +", "n": "负极 −", "a": "A", "b": "B", "left": "A · 电阻丝左端", "right": "B · 电阻丝右端", "rail_left": "C · 滑杆左端", "rail_right": "D · 滑杆右端"}.get(key, key)
+
+func set_meter(reading: Variant, full_scale: float) -> void:
+	if meter_pivot == null:
+		return
+	meter_pivot.visible = reading != null
+	if reading != null and full_scale > 0.0:
+		meter_pivot.rotation.z = -deg_to_rad(72.0) * clampf(float(reading) / full_scale, -1.0 / 3.0, 1.055)
+
+func set_slider(value: float) -> void:
+	if slider != null:
+		slider.position = slider_origin + Vector3((clampf(value, 0.0, 1.0) - 0.5) * 0.09, 0, 0)
+
+func set_burned(value: bool) -> void:
+	burned = value
+	if filament != null:
+		filament.visible = not value
+	if value:
+		set_brightness(0.0)

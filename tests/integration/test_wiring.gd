@@ -127,6 +127,7 @@ func test_endpoints_follow_move_rotate_and_battery_rebuild_without_resolving_mot
 	assert_eq(lab.world.wires[id].from_terminal, source.id + "::p")
 	assert_eq(lab.world.wires[id].from_position, lab.world.views[source.id].terminals.p.global_position)
 	assert_almost_eq(lab.electricity.latest.component_values[lamp.id].current, 1.0, 1e-9)
+	await wait_physics_frames(2)
 
 func test_mouse_wire_selection_delete_and_equipment_removal_cleanup() -> void:
 	var source: EquipmentState = _add(&"supply", Vector3(-0.3, 0, 0))
@@ -161,15 +162,15 @@ func test_short_clears_old_output_and_repair_recomputes() -> void:
 	lab.electricity.flush()
 	assert_eq(lab.world.views[lamp.id].brightness, 1.0)
 
-func test_inspector_parameters_and_unsupported_advanced_models() -> void:
+func test_inspector_parameters_and_three_terminal_meter_models() -> void:
 	var resistor: EquipmentState = _add(&"resistor", Vector3(0.1, 0, 0))
 	lab.session.select(resistor.id)
 	lab.parameter_input.value = 15.0
 	assert_eq(lab.electricity.circuit.components[resistor.id].parameters.resistance, 15.0)
 	var meter: EquipmentState = _add(&"ammeter", Vector3(-0.2, 0, 0))
-	assert_false(lab.electricity.circuit.components.has(meter.id))
-	assert_eq(lab.world.views[meter.id].terminals.size(), 0)
-	assert_false(lab.electrical_controls.visible)
+	assert_true(lab.electricity.circuit.components.has(meter.id))
+	assert_eq(lab.world.views[meter.id].terminals.size(), 3)
+	assert_true(lab.electrical_controls.visible)
 
 func test_color_and_duplicate_endpoint_are_visual_only() -> void:
 	var source: EquipmentState = _add(&"supply", Vector3(-0.2, 0, 0))
@@ -181,14 +182,14 @@ func test_color_and_duplicate_endpoint_are_visual_only() -> void:
 	assert_eq(lab.electricity.circuit.wires.size(), 1)
 	assert_eq(lab.electricity.circuit.components.size(), 2, "the spatial curve does not create extra nodes or components")
 
-func test_double_click_operates_switch_and_dirty_changes_are_coalesced() -> void:
+func test_single_click_operates_switch_and_dirty_changes_are_coalesced() -> void:
 	var knife: EquipmentState = _add(&"switch", Vector3.ZERO)
 	await wait_physics_frames(2)
 	var event: InputEventMouseButton = InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
-	event.double_click = true
-	event.position = lab.world.rig.camera.unproject_position(Vector3(0, 0.03, 0))
+	event.double_click = false
+	event.position = lab.world.rig.camera.unproject_position(lab.world.views[knife.id].switch_pivot.to_global(Vector3(0.04, 0, 0)))
 	lab.subviewport.push_input(event)
 	assert_true(lab.electricity.circuit.components[knife.id].parameters.closed)
 	assert_eq(lab.world.drag_id, "")

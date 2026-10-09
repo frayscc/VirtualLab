@@ -4,6 +4,7 @@ signal wire_selection_changed(id: String)
 signal wiring_mode_changed(enabled: bool)
 signal connection_hint(text: String)
 signal equipment_activated(id: String)
+signal reading_exit_requested
 var session: LabSession
 var rig: OrbitCamera
 var views: Dictionary[String, EquipmentView] = {}
@@ -19,6 +20,9 @@ var pending_terminal: String = ""
 var selected_wire: String = ""
 var hovered_terminal: String = ""
 var wire_color: String = "red"
+var reading_mode: bool = false
+var slider_drag: String = ""
+var slider_offset: float = 0.0
 var preview_wire: WireView
 
 func _ready() -> void:
@@ -68,13 +72,22 @@ func _apply_component(id: String) -> void:
 		var c: CircuitComponent = electricity.circuit.components[id]
 		if c.kind == "switch":
 			views[id].set_switch_closed(c.parameters.get("closed", false))
+		elif c.kind == "rheostat":
+			views[id].set_slider(c.value("position", 0.5))
+		elif c.kind == "lamp":
+			views[id].set_burned(c.parameters.get("burned", false))
+
 
 func _apply_result(result: CircuitResult) -> void:
 	for id: String in views:
-		if views[id].state.definition.kind != &"bulb":
-			continue
-		var value: Variant = result.component_values.get(id, {}).get("brightness")
-		views[id].set_brightness(float(value) if value != null else 0.0)
+		var values: Dictionary = result.component_values.get(id, {})
+		match views[id].state.definition.kind:
+			&"bulb":
+				views[id].set_burned(electricity.circuit.components[id].parameters.get("burned", false))
+				var value: Variant = values.get("brightness")
+				views[id].set_brightness(float(value) if value != null else 0.0)
+			&"ammeter", &"voltmeter":
+				views[id].set_meter(values.get("reading"), values.get("range", 3.0))
 
 func terminal_views() -> Dictionary[String, TerminalView]:
 	var result: Dictionary[String, TerminalView] = {}
@@ -124,12 +137,13 @@ func update_wire_endpoints() -> void:
 func set_wiring_mode(enabled: bool) -> void:
 	wiring_mode = enabled
 	drag_id = ""
+	slider_drag = ""
 	cancel_connection()
 	select_wire("")
 	for view: EquipmentView in views.values():
 		view.set_wiring_enabled(enabled)
 	wiring_mode_changed.emit(enabled)
-	connection_hint.emit("接线模式：依次点两个接线柱；点导线后 Delete 删除。" if enabled else "摆放模式：拖动器材；双击开关或按空格操作。")
+	connection_hint.emit("接线模式：依次点两个接线柱；点导线后 Delete 删除。" if enabled else "摆放模式：拖动器材；单击闸刀或按空格操作。")
 
 func select_wire(id: String) -> void:
 	selected_wire = id if wires.has(id) else ""
@@ -235,6 +249,8 @@ func _add_view(item: EquipmentState) -> void:
 func _remove_view(id: String) -> void:
 	if drag_id == id:
 		drag_id = ""
+	if slider_drag == id:
+		slider_drag = ""
 	if views.has(id):
 		views[id].queue_free()
 		views.erase(id)
@@ -272,6 +288,7 @@ func cancel_interaction(button_index: int = 0) -> void:
 		cancel_connection()
 	if button_index == 0 or button_index == MOUSE_BUTTON_LEFT:
 		drag_id = ""
+		slider_drag = ""
 	if button_index == 0 or button_index == MOUSE_BUTTON_RIGHT:
 		orbiting = false
 	if button_index == 0 or button_index == MOUSE_BUTTON_MIDDLE:
@@ -279,6 +296,10 @@ func cancel_interaction(button_index: int = 0) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if session == null:
+		return
+	if reading_mode:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			reading_exit_requested.emit()
 		return
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
@@ -297,8 +318,15 @@ func _unhandled_input(event: InputEvent) -> void:
 					var id: String = pick_equipment(pointer)
 					select_wire("")
 					session.select(id)
-					if button.double_click and not id.is_empty():
-						equipment_activated.emit(id)
+					if not id.is_empty() and session.equipment[id].definition.kind == &"switch" and pick_knife(id, pointer):
+						if not button.double_click:
+							equipment_activated.emit(id)
+						return
+					if not id.is_empty() and session.equipment[id].definition.kind == &"rheostat" and pick_slider(id, pointer):
+						slider_drag = id
+						var hit: Variant = _slider_point(pointer, id)
+						if hit is Vector3:
+							slider_offset = views[id].slider.position.x - views[id].to_local(hit).x
 						return
 					var point: Variant = table_point(pointer)
 					if not id.is_empty() and point is Vector3:
@@ -306,6 +334,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						drag_offset = session.equipment[id].position - point
 				else:
 					drag_id = ""
+					slider_drag = ""
 			MOUSE_BUTTON_RIGHT:
 				orbiting = button.pressed
 			MOUSE_BUTTON_MIDDLE:
@@ -323,6 +352,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			rig.orbit(motion.relative)
 		elif panning:
 			rig.pan(motion.relative)
+		elif not slider_drag.is_empty():
+			var hit: Variant = _slider_point(pointer, slider_drag)
+			if hit is Vector3:
+				var position_x: float = views[slider_drag].to_local(hit).x + slider_offset
+				electricity.set_parameter(slider_drag, "position", clampf((position_x + 0.045) / 0.09, 0.0, 1.0))
 		elif not drag_id.is_empty():
 			var point: Variant = table_point(pointer)
 			if point is Vector3:
@@ -366,3 +400,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_wiring_mode(not wiring_mode)
 			elif key.keycode == KEY_SPACE:
 				equipment_activated.emit(session.selected_id)
+
+func pick_knife(id: String, screen: Vector2) -> bool:
+	var pivot: Node3D = views[id].switch_pivot
+	if pivot == null:
+		return false
+	var a: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(0.005, 0, 0)))
+	var b: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(0.072, 0, 0)))
+	return Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen) < 7.0
+
+func pick_slider(id: String, screen: Vector2) -> bool:
+	return views[id].slider != null and rig.camera.unproject_position(views[id].slider.to_global(Vector3(0, 0.007, 0))).distance_to(screen) < 12.0
+
+func _slider_point(screen: Vector2, id: String) -> Variant:
+	var plane: Plane = Plane(Vector3.UP, views[id].slider.global_position.y)
+	return plane.intersects_ray(rig.camera.project_ray_origin(screen), rig.camera.project_ray_normal(screen))

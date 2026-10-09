@@ -5,6 +5,7 @@ extends RefCounted
 var parent: Dictionary[String, String] = {}
 var branches: Array[Dictionary] = []
 var component_branches: Dictionary = {}
+var meter_inputs: Dictionary = {}
 
 func add_node(key: String) -> void:
 	parent[key] = key
@@ -49,7 +50,8 @@ static func build(data: CircuitData) -> CircuitTopology:
 		var c: CircuitComponent = data.components[id]
 		match c.kind:
 			"resistor", "lamp":
-				graph.branch(id, "main", c.terminal("a"), c.terminal("b"), "r", c.value("resistance", 10.0))
+				if not c.parameters.get("burned", false):
+					graph.branch(id, "main", c.terminal("a"), c.terminal("b"), "r", c.value("resistance", 10.0))
 			"source":
 				var p: String = c.terminal("p")
 				var internal_r: float = c.value("internal_resistance", 0.0)
@@ -60,7 +62,8 @@ static func build(data: CircuitData) -> CircuitTopology:
 				graph.branch(id, "main", p, c.terminal("n"), "v", c.value("voltage", 1.5))
 			"ammeter":
 				var resistance: float = c.value("resistance", 0.0)
-				graph.branch(id, "main", c.terminal("p"), c.terminal("n"), "v" if resistance == 0.0 else "r", resistance)
+				for port: String in ["low", "high"] if c.parameters.get("three_terminal", false) else ["p"]:
+					graph.branch(id, port if port != "p" else "main", c.terminal(port), c.terminal("n"), "v" if resistance == 0.0 else "r", resistance)
 			"switch":
 				if c.parameters.get("closed", false):
 					var resistance: float = c.value("on_resistance", 0.0)
@@ -68,7 +71,8 @@ static func build(data: CircuitData) -> CircuitTopology:
 			"voltmeter":
 				var resistance: float = c.value("input_resistance", 0.0)
 				if resistance > 0.0:
-					graph.branch(id, "main", c.terminal("p"), c.terminal("n"), "r", resistance)
+					for port: String in ["low", "high"] if c.parameters.get("three_terminal", false) else ["p"]:
+						graph.branch(id, port if port != "p" else "main", c.terminal(port), c.terminal("n"), "r", resistance)
 			"rheostat":
 				var wiper: String = c.terminal("rail_left")
 				graph.merge(wiper, c.terminal("rail_right"))
@@ -76,6 +80,14 @@ static func build(data: CircuitData) -> CircuitTopology:
 				var position: float = c.value("position", 0.5)
 				graph.branch(id, "left", c.terminal("left"), wiper, "r", total * position)
 				graph.branch(id, "right", wiper, c.terminal("right"), "r", total * (1.0 - position))
+		if c.kind in ["ammeter", "voltmeter"] and c.parameters.get("three_terminal", false):
+			var used: Array[String] = []
+			for port: String in ["low", "high", "n"]:
+				for wire: Dictionary in data.wires.values():
+					if wire["from"] == c.terminal(port) or wire["to"] == c.terminal(port):
+						used.append(port)
+						break
+			graph.meter_inputs[id] = used
 	for item: Dictionary in graph.branches:
 		item["a"] = graph.find_node(item["a"])
 		item["b"] = graph.find_node(item["b"])

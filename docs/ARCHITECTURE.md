@@ -1,6 +1,6 @@
 # VirtualLab 架构
 
-Phase 0 建立可运行的通用实验桌及用户验收的实物参考器材。Phase 1 新增独立电路模块，Phase 2 通过适配层接入基础三维器材。Godot 4.7.2 Stable、GDScript 静态类型、Compatibility 渲染；一单位 = 一米，+Y 向上，器材原点位于桌面。
+Phase 0 建立可运行的通用实验桌及用户验收的实物参考器材。Phase 1 新增独立电路模块，Phase 2 通过适配层接入基础三维器材，Phase 3 完成仪表、四端变阻器与灯泡故障。Godot 4.7.2 Stable、GDScript 静态类型、Compatibility 渲染；一单位 = 一米，+Y 向上，器材原点位于桌面。
 
 ## 模块与依赖
 
@@ -17,7 +17,7 @@ Phase 0 建立可运行的通用实验桌及用户验收的实物参考器材。
 
 ## 当前核心接口
 
-- `EquipmentDefinition extends Resource`：kind（目录键）、display_name、footprint（米）、height（米）、color。目录与电气行为分离；七种定义使用实物 GLB；Phase 2 仅四类绑定电气模型。
+- `EquipmentDefinition extends Resource`：kind（目录键）、display_name、footprint（米）、height（米）、color。目录与电气行为分离；七种定义使用实物 GLB；Phase 3 七类均绑定电气模型。
 - `EquipmentState extends RefCounted`：id（Crypto 生成 128 位、32 位 hex，创建后不变）、definition、position、yaw（弧度）。允许将来由载入器指定已有 ID。
 - `LabSession.add_equipment / remove_equipment / move_equipment / rotate_equipment / select / reset` 是状态变更边界，提供 typed signal 通知视图和 UI。增删顺序保证 UI 不再持有已删除选择；删除和重置同时移除对应视图。
 - `EquipmentView.setup / sync_state / set_selected / set_hovered` 只负责视觉。模型替换不更改实例 ID。
@@ -42,10 +42,20 @@ GUT：Core 状态不变量与 Production 场景集成测试。Python `tools/veri
 
 ## Phase 2 场景适配
 
-`ElectricitySession.bind_session` 观察 Core 增删与电池变体；只有 supply/bulb/switch/resistor 生成 CircuitComponent。静态端子映射将实物 positive/negative、left/right 键绑定 p/n、a/b。接线柱锚点取模型命名节点，电池重建使用通配前缀兼容 1–4 节；身份始终是实例 ID + 本地键。
+`ElectricitySession.bind_session` 观察 Core 增删与电池变体；Phase 2 当时只有 supply/bulb/switch/resistor 生成 CircuitComponent；Phase 3 扩展为七类。静态端子映射将实物 positive/negative、left/right 键绑定 p/n、a/b。接线柱锚点取模型命名节点，电池重建使用通配前缀兼容 1–4 节；身份始终是实例 ID + 本地键。
 
 `connect_terminals/remove_wire/set_parameter/toggle_switch` 标记 dirty；组合入口每帧 `flush`，一次解算合并多次电气变更。移动和旋转只更新视图/曲线，不求解。器材删除由 CircuitData 清除关联导线，再同步视图。result_changed 将结果交给灯泡显示，错误/未知亮度清零，避免保留旧示数。
 
 `LabWorld` 实现摆放/接线模式、14px 端子吸附、8px 曲线选择、悬停/选中/预览反馈。`WireView` 的 24 段、8 边管状二次曲线由端点世界坐标生成，表面交叉没有接线语义；颜色仅显示。当前曲线控制点自动生成，未提供手动改线形或重新拖动某端（删除重接即可）。贴近或遮挡的接线柱需先放大/调整视角。
 
-`EquipmentView` 只施加开关枢轴角度、亮度 0–1 的材质和灯光映射；额定功率与亮度计算仍在求解模块。每个灯泡有独立材质与光源。仪表与滑动变阻器在 Phase 3 接入，不向用户提供假指针或假接线。
+`EquipmentView` 只施加开关枢轴角度、亮度 0–1 的材质和灯光映射；额定功率与亮度计算仍在求解模块。每个灯泡有独立材质与光源。Phase 3 已接入仪表与滑动变阻器，指针和滑片消费实际电气状态。
+
+## Phase 3 测量与故障状态
+
+七类器材现在全部由 ElectricitySession 绑定。设置仪表 three_terminal=true 使用 low/n/high，旧二端 p/n API 保留；CircuitData 参数替换不得改变端子布局，防止导线悬空。Topology 创建两档独立理想输入支路，记录外部接线，Solver 输出 reading/range/active_port；两档同时接入显示未确定并诊断。
+
+EquipmentView 读取 reading/range 映射指针，原始零角112°、满刻度40°是资产契约；反向/超量程仅截住机械显示，数字保留真实值。未知/错误隐藏指针。表盘特写保存/恢复 target/distance/azimuth/elevation/fov，旋转仪表时重新对准。
+
+ElectricitySession.advance(dt) 在确定功率下积分超额电能；failure_energy 为阈值，burned 为元件状态。烧断后 Topology 不生成灯泡导电支路，Presentation 隐藏灯丝与灯光。移动、开关与降低电压不清除累计，更换才重置，删除清理；无效dt忽略，极大dt能量饱和有限阈值。这是每帧稳态求解加教学故障累计，不是瞬态电路或完整热模型。
+
+Core 不增加电学开关/烧坏概念。Presentation 投影识别闸刀/手柄与滑片，底座拾取仍用于摆放；滑片拖动使用水平平面与器材局部X轴，不改变端子身份。电气变更由adapter统一标记dirty。

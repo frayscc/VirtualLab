@@ -221,7 +221,14 @@ func _difference(a: String, b: String, state: Dictionary) -> Variant:
 	return DenseLinearSystem.evaluate(coefficients, state["solved"])
 
 func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dictionary, states: Dictionary, branches: Dictionary, result: CircuitResult) -> Dictionary:
-	var keys: Array = CircuitComponent.KEYS[c.kind]
+	var keys: Array = c.terminal_keys()
+	var input_port: String = "p"
+	var range_value: float = c.value("range", 3.0)
+	if graph.meter_inputs.has(c.id):
+		var used: Array = graph.meter_inputs[c.id]
+		input_port = "low" if used.has("low") else "high"
+		keys = [input_port, "n"]
+		range_value = c.value(input_port + "_range", 0.6 if c.kind == "ammeter" and input_port == "low" else 3.0 if c.kind == "ammeter" or input_port == "low" else 15.0)
 	var a: String = graph.find_node(c.terminal(keys[0]))
 	var b: String = graph.find_node(c.terminal(keys[1]))
 	var voltage: Variant = null
@@ -230,12 +237,13 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 	var current: Variant = null
 	var power: Variant = null
 	var values: Dictionary = {"voltage": voltage, "current": current, "power": power}
-	if branches.has(c.id + "/main"):
-		var main: Dictionary = branches[c.id + "/main"]
+	var main_id: String = c.id + "/" + (input_port if graph.meter_inputs.has(c.id) else "main")
+	if branches.has(main_id):
+		var main: Dictionary = branches[main_id]
 		current = main["current"]
 		if voltage != null and current != null:
 			power = float(voltage) * float(current)
-	elif c.kind == "voltmeter" or c.kind == "switch":
+	elif c.kind == "voltmeter" or c.kind == "switch" or (c.kind == "lamp" and c.parameters.get("burned", false)):
 		current = 0.0
 		power = 0.0
 	values["current"] = current
@@ -251,15 +259,27 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 				values["power"] = float(left_power) + float(right_power)
 		"ammeter", "voltmeter":
 			var reading: Variant = current if c.kind == "ammeter" else voltage
+			if graph.meter_inputs.has(c.id):
+				var used: Array = graph.meter_inputs[c.id]
+				if used.has("low") and used.has("high"):
+					reading = null
+					result.diagnose("meter_multiple_ranges", "warning", c.id)
+				elif not used.has("n") or used.size() != 2:
+					reading = null
 			values["reading"] = reading
+			values["range"] = range_value
+			values["active_port"] = input_port
 			if reading == null:
 				result.diagnose("measurement_undefined", "warning", c.id)
 			else:
 				if float(reading) < -1e-10:
 					result.diagnose("meter_reversed", "warning", c.id)
-				if absf(float(reading)) > c.value("range", 3.0) + 1e-10:
+				if absf(float(reading)) > range_value + 1e-10:
 					result.diagnose("meter_over_range", "warning", c.id)
 		"lamp":
+			values["burned"] = c.parameters.get("burned", false)
+			if values["burned"]:
+				result.diagnose("lamp_burned", "warning", c.id)
 			values["brightness"] = null
 			if power != null:
 				values["brightness"] = clampf(float(power) / c.value("rated_power", 1.5), 0.0, 1.0)

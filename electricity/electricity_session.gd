@@ -9,13 +9,17 @@ const TERMINAL_MAPS: Dictionary = {
 	"supply": {"positive": "p", "negative": "n"},
 	"bulb": {"left": "a", "right": "b"},
 	"switch": {"left": "a", "right": "b"},
-	"resistor": {"left": "a", "right": "b"}
+	"resistor": {"left": "a", "right": "b"},
+	"ammeter": {"common": "n", "low": "low", "high": "high"},
+	"voltmeter": {"common": "n", "low": "low", "high": "high"},
+	"rheostat": {"coil_left": "left", "coil_right": "right", "rail_left": "rail_left", "rail_right": "rail_right"}
 }
 var circuit: CircuitData = CircuitData.new()
 var latest: CircuitResult = CircuitResult.new()
 var solver: DCSolver = DCSolver.new()
 var dirty: bool = true
 var solve_count: int = 0
+var overload_energy: Dictionary[String, float] = {}
 var _cell_counts: Dictionary[String, int] = {}
 
 func bind_session(session: LabSession) -> void:
@@ -39,9 +43,12 @@ func _add(item: EquipmentState) -> void:
 			parameters = {"voltage": 1.5 * count}
 		"bulb":
 			kind = "lamp"
-			parameters = {"resistance": 6.0, "rated_power": 1.5}
+			parameters = {"resistance": 6.0, "rated_power": 1.5, "failure_energy": 3.0, "burned": false}
 		"switch": parameters = {"closed": false}
 		"resistor": parameters = {"resistance": 10.0}
+		"ammeter": parameters = {"three_terminal": true, "low_range": 0.6, "high_range": 3.0}
+		"voltmeter": parameters = {"three_terminal": true, "low_range": 3.0, "high_range": 15.0}
+		"rheostat": parameters = {"resistance": 20.0, "position": 0.5}
 		_: return
 	if circuit.add_component(CircuitComponent.new(item.id, kind, parameters)):
 		dirty = true
@@ -51,6 +58,7 @@ func _remove(id: String) -> void:
 	if circuit.components.has(id):
 		circuit.remove_component(id)
 		_cell_counts.erase(id)
+		overload_energy.erase(id)
 		dirty = true
 		topology_changed.emit()
 
@@ -99,3 +107,29 @@ func flush() -> void:
 		latest = solver.solve(circuit)
 		solve_count += 1
 		result_changed.emit(latest)
+
+func advance(seconds: float) -> void:
+	# Explicit classroom failure approximation: integrate excess electrical energy.
+	# No claimed filament thermal model; result-derived power remains in Electricity.
+	if not is_finite(seconds) or seconds <= 0.0:
+		return
+	for c: CircuitComponent in circuit.components.values():
+		if c.kind != "lamp" or c.parameters.get("burned", false):
+			continue
+		var power: Variant = latest.component_values.get(c.id, {}).get("power")
+		if power == null:
+			continue
+		var excess: float = maxf(0.0, float(power) - c.value("rated_power", 1.5))
+		var threshold: float = c.value("failure_energy", 3.0)
+		var energy: float = overload_energy.get(c.id, 0.0)
+		if excess > 0.0:
+			energy = threshold if seconds >= maxf(0.0, threshold - energy) / excess else energy + excess * seconds
+		overload_energy[c.id] = energy
+		if energy >= threshold:
+			set_parameter(c.id, "burned", true)
+	flush()
+
+func replace_lamp(id: String) -> void:
+	if circuit.components.has(id) and circuit.components[id].kind == "lamp":
+		overload_energy[id] = 0.0
+		set_parameter(id, "burned", false)
