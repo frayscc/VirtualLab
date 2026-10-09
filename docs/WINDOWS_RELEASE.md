@@ -15,7 +15,7 @@ python3 tools/export_windows.py --godot /path/to/Godot \
 
 导出预设 `Windows x64 Portable` 使用 Compatibility、x86_64、release 模板、嵌入 PCK；关闭资源图标修改，无需 Wine/rcedit。保留默认引擎图标，未做代码签名。显式包含表盘 JSON，排除测试、建模脚本和参考照片。ZIP 包含 EXE、中文说明、构建信息及引擎/字体许可证；旁附 `SHA256SUMS.txt`。
 
-`Windows portable build` workflow 可手动触发：先校验官方引擎和模板，再执行完整工程验证、导出、原生 Windows EXE 无界面启动与器材集成检查，保留便携包和日志。集成检查直接读取导出的嵌入包，创建全部十个模型（包括四种电池节数）、七类器材、表盘 JSON 和声音，以 3 V / 10 Ω 回路断言电流表 0.3 A、电压表 3 V，并检查开发目录没有混入产品。
+`Windows portable build` workflow 可手动触发：先校验官方引擎和模板，再执行完整工程验证、导出和原生 Windows EXE 无界面启动，保留便携包和日志。另用同版本 Windows 编辑器直接读取 EXE 的嵌入包进行集成检查：创建全部十个模型（包括四种电池节数）、七类器材、表盘 JSON 和声音，以 3 V / 10 Ω 回路断言电流表 0.3 A、电压表 3 V，并检查开发目录没有混入产品。官方 release 模板禁用 `--path` 与外部 `--script`，原生启动不传这些参数。
 
 发布流程：从指定提交运行 workflow，下载成功构建的 `VirtualLab-windows-x64` artifact，核对 SHA256，再创建同提交的版本标签，上传 EXE、ZIP 和 SHA256 文件到 GitHub prerelease。不上传到 Git 源代码历史。私有仓库 Release 需相应访问权限。
 

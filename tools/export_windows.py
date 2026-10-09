@@ -63,12 +63,10 @@ def main():
         raise RuntimeError('Exported resource smoke test did not complete')
     native = sys.platform == 'win32'
     if native:
-        run('windows_native_boot', [exe, '--headless', '--path', output,
+        # Official 4.7.2 release templates disable --path and external --script.
+        # Boot the embedded project directly; inspect its pack separately above.
+        run('windows_native_boot', [exe, '--headless',
                                     '--quit-after', '120'], output)
-        log = run('windows_native_smoke', [exe, '--headless', '--path', output,
-                                          '--script', smoke], output)
-        if 'EXPORT_SMOKE PASS' not in log:
-            raise RuntimeError('Native Windows smoke test did not complete')
     info = {'version': args.version, 'source_revision': args.source_revision,
             'godot': version, 'architecture': 'x86_64', 'embedded_pck': True,
             'native_windows_headless_verified': native,
