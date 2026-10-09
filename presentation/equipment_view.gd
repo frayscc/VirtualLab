@@ -23,7 +23,6 @@ var burned: bool = false
 var meter_target: float = 0.0
 var meter_velocity: float = 0.0
 var burn_effect: LampBurnEffect
-var wiring_enabled: bool = false
 
 func setup(item: EquipmentState) -> void:
 	state = item
@@ -103,15 +102,9 @@ func _build_terminals() -> void:
 		var terminal: TerminalView = TerminalView.new()
 		terminal.name = "Connection_" + key
 		anchor.add_child(terminal)
-		terminal.position = Vector3(0, 0.0196, 0)
+		terminal.position = Vector3(0, 0.004, 0)
 		terminal.setup(state.id + "::" + key, _terminal_caption(key))
-		terminal.visible = wiring_enabled
 		terminals[key] = terminal
-
-func set_wiring_enabled(value: bool) -> void:
-	wiring_enabled = value
-	for terminal: TerminalView in terminals.values():
-		terminal.visible = value
 
 func set_switch_closed(closed: bool) -> void:
 	if switch_pivot != null:

@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--godot', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--version', default='v0.3.2')
+    parser.add_argument('--version', default='v0.3.3')
     parser.add_argument('--source-revision', required=True)
     args = parser.parse_args()
     godot = args.godot.resolve()

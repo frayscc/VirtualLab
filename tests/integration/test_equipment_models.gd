@@ -65,7 +65,7 @@ func test_terminal_manifest_is_consistent_with_imported_anchor_positions() -> vo
 		for key: String in terminals:
 			var node: Node3D = root.find_child(str(definition.kind) + "__Terminal_" + key, true, false) as Node3D
 			assert_not_null(node)
-			var actual: Vector3 = root.global_transform.affine_inverse() * (node.global_transform * Vector3(0, 0.0196, 0))
+			var actual: Vector3 = root.global_transform.affine_inverse() * (node.global_transform * Vector3(0, 0.004, 0))
 			var numbers: Array = terminals[key]
 			var expected: Vector3 = Vector3(numbers[0], numbers[1], numbers[2])
 			assert_lt(actual.distance_to(expected), 0.0001)

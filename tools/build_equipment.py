@@ -235,14 +235,14 @@ def screw(name, at, parent=None, axis='z', radius=.0021):
 def terminal(key, at, mat='red', axis='z'):
     node=empty('Terminal_'+key,at)
     node['terminal_key']=key;node['connection_type']='binding_post'
-    node['attachment_local']=[0,0,.0196]
+    node['attachment_local']=[0,0,.004]
     cylinder('MetalStem',.003,.007,(0,0,.0035),'brass',parent=node)
     ring('Collar',.0052,.0025,.002,(0,0,.004),'silver',node)
     ring('KnurledCap',.0045,.0023,.013,(0,0,.013),mat,node,ribs=12)
     cylinder('SocketShadow',.0022,.0005,(0,0,.0065),'dark',parent=node)
     if axis in ['x','-x']:node.rotation_euler.y=math.pi/2 if axis=='x' else -math.pi/2
     if axis=='y':node.rotation_euler.x=math.pi/2
-    direction=Vector((.0196 if axis=='x' else -.0196,0,0)) if axis in ['x','-x'] else Vector((0,-.0196,0)) if axis=='y' else Vector((0,0,.0196))
+    direction=Vector((.004 if axis=='x' else -.004,0,0)) if axis in ['x','-x'] else Vector((0,-.004,0)) if axis=='y' else Vector((0,0,.004))
     point=Vector(at)+direction
     TERMINALS[key]=[round(point.x,6),round(point.z,6),round(-point.y,6)]
 

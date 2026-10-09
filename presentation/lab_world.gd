@@ -1,7 +1,7 @@
 class_name LabWorld
 extends Node3D
 signal wire_selection_changed(id: String)
-signal wiring_mode_changed(enabled: bool)
+signal interaction_finished
 signal connection_hint(text: String)
 signal equipment_activated(id: String)
 signal reading_exit_requested
@@ -15,14 +15,24 @@ var panning: bool = false
 var pointer: Vector2 = Vector2.ZERO
 var electricity: ElectricitySession
 var wires: Dictionary[String, WireView] = {}
-var wiring_mode: bool = false
 var pending_terminal: String = ""
 var selected_wire: String = ""
 var hovered_terminal: String = ""
 var wire_color: String = "red"
 var reading_mode: bool = false
 var slider_drag: String = ""
-var slider_offset: float = 0.0
+var primary_active: bool = false
+var primary_touch: bool = false
+var press_position: Vector2
+var pressed_terminal: String = ""
+var pressed_knife: String = ""
+var pointer_moved: bool = false
+var slider_axis: Vector2
+var slider_start: float = 0.0
+var queued_slider: String = ""
+var queued_fraction: float = 0.0
+var touches: Dictionary[int, Vector2] = {}
+var touch_gesture: bool = false
 var preview_wire: WireView
 
 func _ready() -> void:
@@ -134,17 +144,6 @@ func update_wire_endpoints() -> void:
 	if preview_wire != null:
 		_update_connection_preview()
 
-func set_wiring_mode(enabled: bool) -> void:
-	wiring_mode = enabled
-	drag_id = ""
-	slider_drag = ""
-	cancel_connection()
-	select_wire("")
-	for view: EquipmentView in views.values():
-		view.set_wiring_enabled(enabled)
-	wiring_mode_changed.emit(enabled)
-	connection_hint.emit("接线模式：依次点两个接线柱；点导线后 Delete 删除。" if enabled else "摆放模式：拖动器材；单击闸刀或按空格操作。")
-
 func select_wire(id: String) -> void:
 	selected_wire = id if wires.has(id) else ""
 	for key: String in wires:
@@ -198,13 +197,21 @@ func _update_connection_preview() -> void:
 	if end is Vector3:
 		preview_wire.update_endpoints(terminals[pending_terminal].global_position, end)
 
-func pick_terminal(screen: Vector2) -> String:
+func pick_terminal(screen: Vector2, touch: bool = false) -> String:
 	var best: String = ""
-	var distance: float = 14.0
+	var distance: float = 24.0 if touch else 14.0
+	# Do not let the tolerance consume a small equipment body's drag surface.
+	var on_body: bool = not pick_equipment(screen).is_empty()
 	for terminal: TerminalView in terminal_views().values():
 		if rig.camera.is_position_behind(terminal.global_position):
 			continue
-		var pixels: float = rig.camera.unproject_position(terminal.global_position).distance_to(screen)
+		# Pick the whole post; the physical wire still ends at the metal collar.
+		var stem: Vector2 = rig.camera.unproject_position(terminal.global_position)
+		var cap: Vector2 = rig.camera.unproject_position(terminal.to_global(Vector3(0, 0.0156, 0)))
+		var pixels: float = Geometry2D.get_closest_point_to_segment(screen, stem, cap).distance_to(screen)
+		var radius: float = rig.camera.unproject_position(terminal.global_position + rig.camera.global_basis.x * 0.006).distance_to(stem)
+		if on_body and pixels > maxf(7.0, radius + (4.0 if touch else 2.0)):
+			continue
 		if pixels < distance:
 			distance = pixels
 			best = terminal.terminal_id
@@ -226,6 +233,12 @@ func pick_wire(screen: Vector2) -> String:
 				best = id
 	return best
 
+func _post_distance(id: String, screen: Vector2) -> float:
+	var terminal: TerminalView = terminal_views()[id]
+	var stem: Vector2 = rig.camera.unproject_position(terminal.global_position)
+	var cap: Vector2 = rig.camera.unproject_position(terminal.to_global(Vector3(0, 0.0156, 0)))
+	return Geometry2D.get_closest_point_to_segment(screen, stem, cap).distance_to(screen)
+
 func build_table() -> void:
 	var tabletop: Vector2 = LabSession.TABLE_HALF * 2.0
 	LabGeometry.box(self, Vector3(tabletop.x + 0.04, 0.055, tabletop.y + 0.04), Vector3(0, -0.03, 0), Color("b9a783"))
@@ -245,7 +258,6 @@ func _add_view(item: EquipmentState) -> void:
 	add_child(view)
 	view.setup(item)
 	views[item.id] = view
-	view.set_wiring_enabled(wiring_mode)
 
 func _remove_view(id: String) -> void:
 	if drag_id == id:
@@ -286,10 +298,14 @@ func pick_equipment(screen: Vector2) -> String:
 func cancel_interaction(button_index: int = 0) -> void:
 	# The composition root forwards releases even when they occur over a side panel.
 	if button_index == 0:
+		var was_gesture: bool = touch_gesture
 		cancel_connection()
+		touches.clear()
+		touch_gesture = false
+		if was_gesture:
+			interaction_finished.emit()
 	if button_index == 0 or button_index == MOUSE_BUTTON_LEFT:
-		drag_id = ""
-		slider_drag = ""
+		_end_primary(false)
 	if button_index == 0 or button_index == MOUSE_BUTTON_RIGHT:
 		orbiting = false
 	if button_index == 0 or button_index == MOUSE_BUTTON_MIDDLE:
@@ -302,40 +318,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			reading_exit_requested.emit()
 		return
+	# Godot also generates mouse events for touch-operated Control widgets.
+	# The 3D viewport handles native touch exactly once.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		_touch_button(event)
+		return
+	if event is InputEventScreenDrag:
+		_touch_motion(event)
+		return
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
 		pointer = button.position
 		match button.button_index:
 			MOUSE_BUTTON_LEFT:
 				if button.pressed:
-					if wiring_mode:
-						var terminal: String = pick_terminal(pointer)
-						if not terminal.is_empty():
-							click_terminal(terminal)
-						else:
-							cancel_connection()
-							select_wire(pick_wire(pointer))
-						return
-					var id: String = pick_equipment(pointer)
-					select_wire("")
-					session.select(id)
-					if not id.is_empty() and session.equipment[id].definition.kind == &"switch" and pick_knife(id, pointer):
-						if not button.double_click:
-							equipment_activated.emit(id)
-						return
-					if not id.is_empty() and session.equipment[id].definition.kind == &"rheostat" and pick_slider(id, pointer):
-						slider_drag = id
-						var hit: Variant = _slider_point(pointer, id)
-						if hit is Vector3:
-							slider_offset = views[id].slider.position.x - views[id].to_local(hit).x
-						return
-					var point: Variant = table_point(pointer)
-					if not id.is_empty() and point is Vector3:
-						drag_id = id
-						drag_offset = session.equipment[id].position - point
+					_begin_primary(pointer, false)
+					if not pressed_knife.is_empty() and not button.double_click:
+						equipment_activated.emit(pressed_knife)
+					pressed_knife = ""
 				else:
-					drag_id = ""
-					slider_drag = ""
+					_end_primary(true)
 			MOUSE_BUTTON_RIGHT:
 				orbiting = button.pressed
 			MOUSE_BUTTON_MIDDLE:
@@ -353,28 +357,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			rig.orbit(motion.relative)
 		elif panning:
 			rig.pan(motion.relative)
-		elif not slider_drag.is_empty():
-			var hit: Variant = _slider_point(pointer, slider_drag)
-			if hit is Vector3:
-				var position_x: float = views[slider_drag].to_local(hit).x + slider_offset
-				var fraction: float = clampf((position_x + 0.045) / 0.09, 0.0, 1.0)
-				fraction = 0.0 if fraction <= 0.015 else 1.0 if fraction >= 0.985 else fraction
-				electricity.set_parameter(slider_drag, "position", fraction)
-		elif not drag_id.is_empty():
-			var point: Variant = table_point(pointer)
-			if point is Vector3:
-				session.move_equipment(drag_id, point + drag_offset)
+		elif primary_active:
+			_move_primary(pointer, motion.relative)
 		else:
-			if wiring_mode:
-				hovered_terminal = pick_terminal(pointer)
-				_update_terminal_feedback()
-				_update_connection_preview()
-				var hovered_wire: String = pick_wire(pointer) if hovered_terminal.is_empty() else ""
-				for id: String in wires:
-					wires[id].set_feedback(id == selected_wire, id == hovered_wire)
-				if not hovered_terminal.is_empty():
-					connection_hint.emit("%s · 点击连接" % terminal_caption(hovered_terminal))
-				return
+			hovered_terminal = pick_terminal(pointer)
+			_update_terminal_feedback()
+			_update_connection_preview()
+			var hovered_wire: String = pick_wire(pointer) if hovered_terminal.is_empty() else ""
+			for id: String in wires:
+				wires[id].set_feedback(id == selected_wire, id == hovered_wire)
+			if not hovered_terminal.is_empty():
+				connection_hint.emit("%s · 点击连接" % terminal_caption(hovered_terminal))
 			var hovered: String = pick_equipment(pointer)
 			for id: String in views:
 				views[id].set_hovered(id == hovered)
@@ -399,22 +392,147 @@ func _unhandled_input(event: InputEvent) -> void:
 				cancel_connection()
 				select_wire("")
 				session.select("")
-			elif key.keycode == KEY_W:
-				set_wiring_mode(not wiring_mode)
 			elif key.keycode == KEY_SPACE:
 				equipment_activated.emit(session.selected_id)
 
-func pick_knife(id: String, screen: Vector2) -> bool:
+func pick_knife(id: String, screen: Vector2, touch: bool = false) -> bool:
+	return _knife_distance(id, screen) < (20.0 if touch else 7.0)
+
+func _knife_distance(id: String, screen: Vector2) -> float:
 	var pivot: Node3D = views[id].switch_pivot
 	if pivot == null:
-		return false
+		return 1e10
 	var a: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(0.005, 0, 0)))
 	var b: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(0.072, 0, 0)))
-	return Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen) < 7.0
+	return Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen)
 
-func pick_slider(id: String, screen: Vector2) -> bool:
-	return views[id].slider != null and rig.camera.unproject_position(views[id].slider.to_global(Vector3(0, 0.007, 0))).distance_to(screen) < 12.0
+func pick_slider(id: String, screen: Vector2, touch: bool = false) -> bool:
+	return views[id].slider != null and rig.camera.unproject_position(views[id].slider.to_global(Vector3(0, 0.007, 0))).distance_to(screen) < (36.0 if touch else 28.0)
 
-func _slider_point(screen: Vector2, id: String) -> Variant:
-	var plane: Plane = Plane(Vector3.UP, views[id].slider.global_position.y + 0.007)
-	return plane.intersects_ray(rig.camera.project_ray_origin(screen), rig.camera.project_ray_normal(screen))
+func _begin_primary(screen: Vector2, touch: bool) -> void:
+	_end_primary(false)
+	primary_active = true
+	primary_touch = touch
+	pointer = screen
+	press_position = screen
+	pointer_moved = false
+	pressed_terminal = pick_terminal(screen, touch)
+	var body: String = pick_equipment(screen)
+	if not body.is_empty() and views[body].switch_pivot != null:
+		if pick_knife(body, screen, touch) and (pressed_terminal.is_empty() or _knife_distance(body, screen) + 0.5 < _post_distance(pressed_terminal, screen)):
+			pressed_terminal = ""
+			cancel_connection()
+			select_wire("")
+			session.select(body)
+			pressed_knife = body
+			return
+	if not pressed_terminal.is_empty():
+		hovered_terminal = pressed_terminal
+		_update_terminal_feedback()
+		return
+	cancel_connection()
+	# Expanded handle targets may extend outside the equipment's body collider.
+	for id: String in views:
+		if pick_slider(id, screen, touch):
+			slider_drag = id
+			select_wire("")
+			session.select(id)
+			var left: Vector2 = rig.camera.unproject_position(views[id].to_global(Vector3(-0.045, 0.053, 0)))
+			var right: Vector2 = rig.camera.unproject_position(views[id].to_global(Vector3(0.045, 0.053, 0)))
+			slider_axis = right - left
+			slider_start = electricity.circuit.components[id].value("position", 0.5)
+			return
+	var id: String = pick_equipment(screen)
+	select_wire(pick_wire(screen) if id.is_empty() else "")
+	if not selected_wire.is_empty():
+		return
+	session.select(id)
+	if not id.is_empty() and views[id].switch_pivot != null and pick_knife(id, screen, touch):
+		pressed_knife = id
+		return
+	var point: Variant = table_point(screen)
+	if not id.is_empty() and point is Vector3:
+		drag_id = id
+		drag_offset = session.equipment[id].position - point
+
+func _move_primary(screen: Vector2, relative: Vector2) -> void:
+	pointer = screen
+	pointer_moved = pointer_moved or screen.distance_to(press_position) > (10.0 if primary_touch else 4.0)
+	if not slider_drag.is_empty() and views.has(slider_drag):
+		# Project onto a fixed screen-space axis: stable even at grazing camera angles.
+		queued_fraction = clampf(slider_start + (screen - press_position).dot(slider_axis.normalized()) / maxf(slider_axis.length(), 1.0), 0.0, 1.0)
+		queued_fraction = 0.0 if queued_fraction <= 0.015 else 1.0 if queued_fraction >= 0.985 else queued_fraction
+		queued_slider = slider_drag
+		views[slider_drag].set_slider(queued_fraction)
+	elif pointer_moved and not drag_id.is_empty():
+		var point: Variant = table_point(screen)
+		if point is Vector3:
+			session.move_equipment(drag_id, point + drag_offset)
+	elif primary_touch and pointer_moved and pressed_terminal.is_empty() and pressed_knife.is_empty() and selected_wire.is_empty():
+		rig.orbit(relative)
+
+func flush_slider_change() -> void:
+	if not queued_slider.is_empty():
+		var id: String = queued_slider
+		queued_slider = ""
+		if electricity.circuit.components.has(id) and electricity.circuit.components[id].value("position", 0.5) != queued_fraction:
+			electricity.set_parameter(id, "position", queued_fraction)
+
+func _end_primary(commit: bool) -> void:
+	flush_slider_change()
+	if commit and primary_active and not pointer_moved:
+		if not pressed_terminal.is_empty():
+			click_terminal(pressed_terminal)
+		elif not pressed_knife.is_empty():
+			equipment_activated.emit(pressed_knife)
+	var was_active: bool = primary_active
+	primary_active = false
+	drag_id = ""
+	slider_drag = ""
+	pressed_terminal = ""
+	pressed_knife = ""
+	if was_active:
+		interaction_finished.emit()
+
+func cancel_touch(index: int) -> void:
+	# Deferred root fallback for releases over menus or outside the 3D region.
+	if touches.has(index):
+		touches.erase(index)
+		_end_primary(false)
+		touch_gesture = not touches.is_empty()
+		if not touch_gesture:
+			interaction_finished.emit()
+
+func _touch_button(event: InputEventScreenTouch) -> void:
+	pointer = event.position
+	if event.pressed:
+		touches[event.index] = event.position
+		if touches.size() == 1 and not touch_gesture:
+			_begin_primary(event.position, true)
+		else:
+			touch_gesture = true
+			_end_primary(false)
+	elif touches.has(event.index):
+		touches.erase(event.index)
+		if not touch_gesture:
+			_end_primary(not event.canceled)
+		if touches.is_empty():
+			touch_gesture = false
+			interaction_finished.emit()
+
+func _touch_motion(event: InputEventScreenDrag) -> void:
+	if not touches.has(event.index):
+		return
+	if touches.size() >= 2:
+		var indices: Array[int] = touches.keys()
+		var before: Vector2 = touches[indices[1]] - touches[indices[0]]
+		var center: Vector2 = (touches[indices[0]] + touches[indices[1]]) * 0.5
+		touches[event.index] = event.position
+		var after: Vector2 = touches[indices[1]] - touches[indices[0]]
+		rig.pan((touches[indices[0]] + touches[indices[1]]) * 0.5 - center)
+		if before.length() > 8.0 and after.length() > 8.0:
+			rig.zoom(log(after.length() / before.length()) / log(1.0 / 0.9))
+	else:
+		touches[event.index] = event.position
+		if primary_active and not touch_gesture:
+			_move_primary(event.position, event.relative)

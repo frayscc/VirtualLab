@@ -108,6 +108,7 @@ func test_release_over_side_panel_cancels_drag() -> void:
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.position = Vector2(50, 250)
 	get_viewport().push_input(release)
+	await wait_physics_frames(2)
 	assert_eq(lab.world.drag_id, "")
 
 func test_battery_count_changes_model_without_changing_identity_or_other_supplies() -> void:

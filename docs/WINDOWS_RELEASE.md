@@ -1,6 +1,6 @@
 # Windows 便携构建与发布
 
-用户明确授权发布已验收 Phase 3 的 Windows 试用版；`v0.3.2` 继续改进原生分辨率和布局。未实现 Phase 4；不代表 Phase 5 的完整课堂和性能验收完成。
+用户明确授权发布已验收 Phase 3 的 Windows 试用版；`v0.3.3` 改进统一交互、金属柱接线和触屏支持，保留`v0.3.2`原生分辨率与布局。未实现 Phase 4；不代表 Phase 5 的完整课堂和性能验收完成。真实Windows鼠标/触屏操作检查见 INTERACTION_ACCEPTANCE.md。
 
 使用 Godot 4.7.2 标准版与同版本官方导出模板。可在 macOS 交叉导出 Windows x64；本机不能原生运行 Windows EXE。Python 3.11+ 用于校验、打包。模板下载仅发生在开发/CI，产品运行完全离线。
 

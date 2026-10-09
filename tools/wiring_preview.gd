@@ -45,7 +45,6 @@ func _run() -> void:
 	lab.world.rig.update_pose()
 	await process_frame
 	await physics_frame
-	lab.world.set_wiring_mode(true)
 	_connect(source, "p", knife, "a")
 	_connect(knife, "b", one, "a")
 	if parallel:
@@ -55,7 +54,6 @@ func _run() -> void:
 	else:
 		_connect(one, "b", two, "a")
 		_connect(two, "b", source, "n")
-	lab.world.set_wiring_mode(false)
 	lab.session.select(knife.id)
 	lab.find_child("ToggleSwitch", true, false).pressed.emit()
 	lab.session.select(one.id)

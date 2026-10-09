@@ -32,7 +32,6 @@ func test_meter_mouse_wiring_pointer_range_and_reading_closeup_restore() -> void
 	var load_item: EquipmentState = _add(&"resistor", Vector3(0.20, 0, 0))
 	var meter: EquipmentState = _add(&"ammeter", Vector3(0, 0, -0.15))
 	await wait_physics_frames(2)
-	lab.world.set_wiring_mode(true)
 	_click(lab.world.views[source.id].terminals.p.global_position)
 	_click(lab.world.views[meter.id].terminals.low.global_position)
 	_wire(meter, "n", load_item, "a")
@@ -40,7 +39,6 @@ func test_meter_mouse_wiring_pointer_range_and_reading_closeup_restore() -> void
 	lab.electricity.flush()
 	assert_almost_eq(lab.electricity.latest.component_values[meter.id].reading, 0.3, 1e-9)
 	assert_almost_eq(lab.world.views[meter.id].meter_target, -PI / 5.0, 1e-6)
-	lab.world.set_wiring_mode(false)
 	lab.session.rotate_equipment(meter.id, 0.8)
 	lab.session.select(meter.id)
 	var target: Vector3 = lab.world.rig.target
@@ -120,6 +118,7 @@ func test_slider_direct_mouse_drag_is_distinct_from_equipment_drag() -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
 	motion.position = lab.world.rig.camera.unproject_position(Vector3(0.04, 0.046, 0))
 	lab.subviewport.push_input(motion)
+	lab.world.flush_slider_change()
 	assert_gt(lab.electricity.circuit.components[rheostat.id].parameters.position, 0.85)
 	event.pressed = false
 	lab.subviewport.push_input(event)

@@ -2,7 +2,7 @@ extends Control
 ## Composition root. UI mutates the domain through LabSession, never the 3D views.
 var session: LabSession = LabSession.new()
 var electricity: ElectricitySession = ElectricitySession.new()
-var wiring_button: Button
+var return_toolbar: Button
 var electrical_controls: VBoxContainer
 var measurement: Label
 var parameter_label: Label
@@ -50,7 +50,7 @@ func _ready() -> void:
 	world.bind_electricity(electricity)
 	electricity.result_changed.connect(_on_result)
 	electricity.component_changed.connect(_on_component_changed)
-	world.wiring_mode_changed.connect(_on_wiring_mode)
+	world.interaction_finished.connect(_on_interaction_finished)
 	world.connection_hint.connect(_on_connection_hint)
 	world.wire_selection_changed.connect(_on_wire_selection)
 	world.equipment_activated.connect(electricity.toggle_switch)
@@ -87,9 +87,10 @@ func build_ui() -> void:
 	focus_button = button(toolbar, "收起面板 [Tab]", _toggle_focus, "FocusWorkspace")
 	focus_button.size_flags_horizontal = Control.SIZE_FILL
 	button(toolbar, "全屏 [F11]", _toggle_fullscreen, "Fullscreen").size_flags_horizontal = Control.SIZE_FILL
-	wiring_button = button(toolbar, "接线模式 [W]", _toggle_wiring, "WiringMode")
-	wiring_button.toggle_mode = true
-	wiring_button.size_flags_horizontal = Control.SIZE_FILL
+	button(toolbar, "取消接线", _cancel_connection, "CancelConnection").size_flags_horizontal = Control.SIZE_FILL
+	return_toolbar = button(toolbar, "返回实验台", _exit_reading, "ReturnFromReading")
+	return_toolbar.size_flags_horizontal = Control.SIZE_FILL
+	return_toolbar.visible = false
 	button(toolbar, "恢复视角", _reset_camera, "ResetCamera").size_flags_horizontal = Control.SIZE_FILL
 	button(toolbar, "清空实验台", _request_reset, "ResetTable").size_flags_horizontal = Control.SIZE_FILL
 	var workspace: HBoxContainer = HBoxContainer.new()
@@ -103,7 +104,7 @@ func build_ui() -> void:
 	library.add_child(label("电源电池节数", 13))
 	supply_choice = _cell_selector(library, "SupplyCellChoice")
 	var library_scroll: ScrollContainer = ScrollContainer.new()
-	library_scroll.custom_minimum_size.y = 300
+	library_scroll.custom_minimum_size.y = 352
 	library_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	library.add_child(library_scroll)
 	var equipment_list: VBoxContainer = VBoxContainer.new()
@@ -114,6 +115,7 @@ func build_ui() -> void:
 	library.add_child(label("导线颜色", 13))
 	var wire_choice: OptionButton = OptionButton.new()
 	wire_choice.name = "WireColor"
+	wire_choice.custom_minimum_size.y = 44
 	wire_choice.focus_mode = Control.FOCUS_NONE
 	for caption_text: String in ["红色", "黑色", "蓝色"]:
 		wire_choice.add_item(caption_text)
@@ -189,7 +191,7 @@ func build_ui() -> void:
 	slider_input.min_value = 0.0
 	slider_input.max_value = 1.0
 	slider_input.step = 0.01
-	slider_input.custom_minimum_size.y = 32
+	slider_input.custom_minimum_size.y = 48
 	slider_input.value_changed.connect(_change_slider)
 	slider_controls.add_child(slider_input)
 	slider_resistances = label("", 13)
@@ -228,7 +230,7 @@ func build_ui() -> void:
 	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
 	button(inspector, "近看器材", _inspect_selected, "InspectEquipment")
 	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
-	status = label("左键摆放 · 右键旋转视角 · 中键平移 · 滚轮缩放 · W 接线 · R 旋转 · Delete 删除", 13)
+	status = label("点接线柱接线 · 拖器材摆放 · 触屏空白处单指转视角、双指平移/缩放", 13)
 	column.add_child(status)
 	reset_dialog = ConfirmationDialog.new()
 	reset_dialog.title = "清空实验台"
@@ -248,7 +250,7 @@ func button(parent: Node, text: String, callback: Callable, node_name: String) -
 	var result: Button = Button.new()
 	result.name = node_name
 	result.text = text
-	result.custom_minimum_size.y = 32
+	result.custom_minimum_size.y = 44
 	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Keep 3D keyboard shortcuts usable after clicking toolbar/library controls.
 	result.focus_mode = Control.FOCUS_NONE
@@ -315,7 +317,8 @@ func _refresh_properties(id: String) -> void:
 	if not reading_id.is_empty() and id != reading_id:
 		_exit_reading()
 	var selected: bool = session.equipment.has(id)
-	inspector_panel.visible = not focused_workspace and (selected or not world.selected_wire.is_empty())
+	if not world.primary_active and not world.touch_gesture:
+		inspector_panel.visible = not focused_workspace and (selected or not world.selected_wire.is_empty())
 	rotate_left.disabled = not selected
 	rotate_right.disabled = not selected
 	delete_button.disabled = not selected
@@ -341,8 +344,19 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	if world != null and event is InputEventMouseButton:
 		var button_event: InputEventMouseButton = event
-		if not button_event.pressed:
-			world.cancel_interaction(button_event.button_index)
+		if not button_event.pressed and button_event.device != InputEvent.DEVICE_ID_EMULATION:
+			world.cancel_interaction.call_deferred(button_event.button_index)
+	if world != null and event is InputEventScreenTouch and not event.pressed:
+		world.cancel_touch.call_deferred(event.index)
+
+func _on_interaction_finished() -> void:
+	if world.selected_wire.is_empty():
+		_refresh_properties(session.selected_id)
+	else:
+		_on_wire_selection(world.selected_wire)
+
+func _cancel_connection() -> void:
+	world.cancel_connection()
 
 func _update_render_size() -> void:
 	render_size.text = "原生渲染 %d × %d  ·  " % [subviewport.size.x, subviewport.size.y]
@@ -374,7 +388,7 @@ func _inspect_selected() -> void:
 func _cell_selector(parent: Node, node_name: String) -> OptionButton:
 	var choice: OptionButton = OptionButton.new()
 	choice.name = node_name
-	choice.custom_minimum_size.y = 36
+	choice.custom_minimum_size.y = 44
 	choice.focus_mode = Control.FOCUS_NONE
 	for count: int in range(1, 5):
 		choice.add_item("%d 节串联" % count, count)
@@ -390,16 +404,9 @@ func _change_cell_count(index: int) -> void:
 	session.reconfigure_equipment(session.selected_id, EquipmentCatalog.supply_definition(index + 1))
 
 func _process(_delta: float) -> void:
+	world.flush_slider_change()
 	electricity.flush()
 	electricity.advance(_delta)
-
-func _toggle_wiring() -> void:
-	_exit_reading()
-	world.set_wiring_mode(not world.wiring_mode)
-
-func _on_wiring_mode(enabled: bool) -> void:
-	wiring_button.set_pressed_no_signal(enabled)
-	wiring_button.text = "摆放模式 [W]" if enabled else "接线模式 [W]"
 
 func _change_wire_color(index: int) -> void:
 	world.wire_color = ["red", "black", "blue"][index]
@@ -408,7 +415,8 @@ func _on_connection_hint(text: String) -> void:
 	status.text = text
 
 func _on_wire_selection(id: String) -> void:
-	inspector_panel.visible = not focused_workspace and (not id.is_empty() or not session.selected_id.is_empty())
+	if not world.primary_active and not world.touch_gesture:
+		inspector_panel.visible = not focused_workspace and (not id.is_empty() or not session.selected_id.is_empty())
 	wire_delete.visible = not id.is_empty()
 	if id.is_empty():
 		_refresh_properties(session.selected_id)
@@ -484,7 +492,7 @@ func _number(value: Variant) -> String:
 func _on_result(result: CircuitResult) -> void:
 	_refresh_electrical(session.selected_id)
 	counter.text = "%d 件 · %d 条线" % [session.equipment.size(), electricity.circuit.wires.size()]
-	status.text = "已计算直流电路 · 接线模式点击两个接线柱，摆放模式单击闸刀。"
+	status.text = "点击接线柱连接 · 拖动器材摆放 · 点击闸刀开合。"
 	for diagnostic: Dictionary in result.diagnostics:
 		if diagnostic.get("severity") == "error":
 			var code: String = diagnostic.get("code", "")
@@ -494,8 +502,6 @@ func _on_result(result: CircuitResult) -> void:
 		if diagnostic.get("severity") == "warning":
 			status.text = _diagnostic_text(diagnostic.get("code", ""))
 			return
-	if world.wiring_mode:
-		status.text = "接线模式 · 点击两个接线柱连接；点击导线后 Delete 删除。"
 
 func _diagnostic_text(code: String) -> String:
 	return {"meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
@@ -513,8 +519,9 @@ func _enter_reading() -> void:
 	var rig: OrbitCamera = world.rig
 	saved_camera = {"target": rig.target, "distance": rig.distance, "azimuth": rig.azimuth, "elevation": rig.elevation, "fov": rig.camera.fov}
 	reading_id = id
-	world.set_wiring_mode(false)
+	world.cancel_interaction()
 	world.reading_mode = true
+	return_toolbar.visible = true
 	_focus_meter(id)
 	_refresh_electrical(id)
 
@@ -533,6 +540,7 @@ func _exit_reading() -> void:
 		return
 	reading_id = ""
 	world.reading_mode = false
+	return_toolbar.visible = false
 	world.rig.target = saved_camera.target
 	world.rig.distance = saved_camera.distance
 	world.rig.azimuth = saved_camera.azimuth

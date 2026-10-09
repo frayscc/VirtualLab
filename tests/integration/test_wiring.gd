@@ -38,8 +38,6 @@ func test_mouse_terminal_snap_preview_connection_and_escape() -> void:
 	var source: EquipmentState = _add(&"supply", Vector3(-0.22, 0, 0))
 	var lamp: EquipmentState = _add(&"bulb", Vector3(0.20, 0, 0))
 	await wait_physics_frames(2)
-	_key(KEY_W)
-	assert_true(lab.world.wiring_mode)
 	var start: TerminalView = lab.world.views[source.id].terminals["p"]
 	var end: TerminalView = lab.world.views[lamp.id].terminals["a"]
 	var camera: Camera3D = lab.world.rig.camera
@@ -134,11 +132,11 @@ func test_mouse_wire_selection_delete_and_equipment_removal_cleanup() -> void:
 	var lamp: EquipmentState = _add(&"bulb", Vector3(0.3, 0, 0))
 	var id: String = _wire(source, "p", lamp, "a")
 	var other: String = _wire(lamp, "b", source, "n")
-	lab.world.set_wiring_mode(true)
 	var midpoint: Vector3 = lab.world.wires[id].points[12]
 	_click(lab.world.rig.camera.unproject_position(midpoint))
 	assert_eq(lab.world.selected_wire, id)
 	assert_true(lab.wire_delete.visible)
+	assert_true(lab.properties.text.contains("已选中导线"))
 	_key(KEY_DELETE)
 	assert_false(lab.electricity.circuit.wires.has(id))
 	assert_false(lab.world.wires.has(id))
