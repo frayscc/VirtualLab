@@ -19,4 +19,6 @@ python3 tools/export_windows.py --godot /path/to/Godot \
 
 发布流程：从指定提交运行 workflow，下载成功构建的 `VirtualLab-windows-x64` artifact，核对 SHA256，再创建同提交的版本标签，上传 EXE、ZIP 和 SHA256 文件到 GitHub prerelease。不上传到 Git 源代码历史。私有仓库 Release 需相应访问权限。
 
+也可手动运行 `Publish verified Windows release`，填写成功的 Windows build run ID 与既有标签。该工作流在 GitHub 内下载构建产物，核对 build 成功、workflow 名称、标签提交、SHA256、包内 EXE 一致性和原生验证标记后才发布，避免本机网络下载速度影响上传。它不会重新编译或替换已经测试过的包。
+
 Windows 人工验收：断网解压 ZIP 并启动，检查中文文字和模型；按包内说明搭建 3 V / 10 Ω 测量；操作接线、表盘特写、闸刀、滑片两端、烧灯和换灯；确认声画、缩放、拖动、窗口调整。记录 Windows 版本、显卡、分辨率和帧率。自动 headless 检查不能代替这些步骤。

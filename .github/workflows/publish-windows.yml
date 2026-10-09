@@ -1,0 +1,85 @@
+name: Publish verified Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Windows portable build run ID
+        required: true
+        default: '37898113464'
+      tag:
+        description: Existing tag matching the build source commit
+        required: true
+        default: 'v0.3.1'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Require a successful build of the exact tagged commit
+        shell: bash
+        run: |
+          gh run view "$BUILD_RUN_ID" --json status,conclusion,headSha,workflowName > "$RUNNER_TEMP/run.json"
+          python - <<'PY'
+          import json, os, pathlib, re, subprocess
+          assert re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', os.environ['RELEASE_TAG'])
+          run = json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'run.json').read_text())
+          assert run['status'] == 'completed' and run['conclusion'] == 'success'
+          assert run['workflowName'] == 'Windows portable build'
+          assert run['headSha'] == subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          PY
+      - name: Download and verify the tested Windows package
+        shell: bash
+        run: |
+          gh run download "$BUILD_RUN_ID" -n VirtualLab-windows-x64 -D "$RUNNER_TEMP/portable"
+          python - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, zipfile
+          folder = pathlib.Path(os.environ['RUNNER_TEMP'])/'portable'
+          tag = os.environ['RELEASE_TAG']
+          expected_names = {'VirtualLab.exe', f'VirtualLab-{tag}-windows-x64.zip'}
+          rows = (folder/'SHA256SUMS.txt').read_text().splitlines()
+          assert {row.split()[1] for row in rows} == expected_names
+          for row in rows:
+              digest, name = row.split()
+              with (folder/name).open('rb') as stream:
+                  assert hashlib.file_digest(stream,'sha256').hexdigest() == digest
+          with zipfile.ZipFile(folder/f'VirtualLab-{tag}-windows-x64.zip') as archive:
+              assert archive.testzip() is None
+              info = json.loads(archive.read('VirtualLab/build-info.json'))
+              assert info['version'] == tag and info['native_windows_headless_verified'] is True
+              assert info['source_revision'] == subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+              assert archive.getinfo('VirtualLab/VirtualLab.exe').file_size == (folder/'VirtualLab.exe').stat().st_size
+              assert hashlib.sha256(archive.read('VirtualLab/VirtualLab.exe')).hexdigest() == hashlib.sha256((folder/'VirtualLab.exe').read_bytes()).hexdigest()
+          print('Verified release assets, embedded executable, version, and source commit')
+          PY
+      - name: Publish Phase 3 preview
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          VirtualLab Phase 3 Windows x64 课堂试用版，Godot 4.7.2 Compatibility。
+
+          推荐下载便携 ZIP，解压后双击 VirtualLab.exe。无需安装 Godot 或 Python，模型、中文字体与声音均已内置，完全离线运行。ZIP 内附使用说明与许可证，另外提供单文件 EXE 和 SHA256SUMS.txt。
+
+          支持七类实物参考器材、自由接线、直流计算、双量程电表及特写、指针惯性、四柱滑动变阻器、单击闸刀和烧灯声画；电源和电表默认为理想，可选内阻。
+
+          验证：98 项 GUT / 4762 条断言通过；Windows Runner 直接启动导出的 EXE（headless），另用同版本 Windows 编辑器读取 EXE 嵌入包，验证全部十个模型、表盘 JSON、音效及 3 V / 10 Ω 回路的 0.3 A、3 V 测量。发布前核对 ZIP/EXE SHA256、包内 EXE 一致性、版本和源提交。
+
+          Windows 可见界面、实际音画、核显性能仍需实机验收。尚无保存/加载、课堂预设或撤销，关闭程序不保留实验。此版本不代表 Phase 5 正式发布验收完成。
+
+          Godot MIT 及组件、Noto Sans SC OFL 声明见 ZIP 内 licenses 目录与源码 THIRD_PARTY.md。
+          NOTES
+          printf '\n[Windows 构建与验证记录](https://github.com/%s/actions/runs/%s)\n' "$GH_REPO" "$BUILD_RUN_ID" >> "$RUNNER_TEMP/notes.md"
+          gh release create "$RELEASE_TAG" --verify-tag --prerelease --title "VirtualLab $RELEASE_TAG — Phase 3 Windows 课堂试用版" --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/portable/VirtualLab.exe" "$RUNNER_TEMP/portable/VirtualLab-$RELEASE_TAG-windows-x64.zip" "$RUNNER_TEMP/portable/SHA256SUMS.txt"
