@@ -6,7 +6,7 @@ signal equipment_removed(id: String)
 signal equipment_changed(item: EquipmentState)
 signal selection_changed(id: String)
 
-const TABLE_HALF: Vector2 = Vector2(0.9, 0.5)
+const TABLE_HALF: Vector2 = Vector2(0.7, 0.6)
 const MAX_EQUIPMENT: int = 40
 var equipment: Dictionary[String, EquipmentState] = {}
 var selected_id: String = ""
@@ -17,7 +17,7 @@ func add_equipment(definition: EquipmentDefinition) -> EquipmentState:
 	var item: EquipmentState = EquipmentState.new(definition)
 	# Find a free spawn slot. Moving can overlap, as with a physical classroom table.
 	for slot: int in range(MAX_EQUIPMENT):
-		var candidate: Vector3 = Vector3(-0.7 + (slot % 8) * 0.2, 0.0, -0.35 + floori(slot / 8.0) * 0.17)
+		var candidate: Vector3 = Vector3(-0.5 + (slot % 6) * 0.2, 0.0, -0.45 + floori(slot / 6.0) * 0.15)
 		var occupied: bool = false
 		for other: EquipmentState in equipment.values():
 			if other.position.distance_to(candidate) < 0.16:

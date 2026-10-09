@@ -18,7 +18,9 @@ Windows 使用官网下载的 4.7.2 标准版（非 .NET 版），可从项目�
 & 'C:\Tools\Godot_v4.7.2-stable_win64.exe' --path 'C:\Projects\VirtualLab'
 ```
 
-Windows 便携版从 [GitHub Releases](https://github.com/frayscc/VirtualLab/releases) 下载 `VirtualLab-v0.3.1-windows-x64.zip`，解压后双击 `VirtualLab.exe`，无需安装引擎。仓库为私有，需要有仓库访问权限。构建与验证说明见 [Windows 发布说明](docs/WINDOWS_RELEASE.md)。Windows GUI 与核显性能仍需实机验收。
+Windows 便携版从 [GitHub Releases](https://github.com/frayscc/VirtualLab/releases) 下载最新 Windows x64 ZIP，解压后双击 `VirtualLab.exe`，无需安装引擎。仓库为私有，需要有仓库访问权限。构建与验证说明见 [Windows 发布说明](docs/WINDOWS_RELEASE.md)。Windows GUI 与核显性能仍需实机验收。
+
+默认 1600×900（16:9），F11 全屏，Tab 收起两侧面板；属性栏仅在选中时展开。按窗口实际像素渲染，4K 屏幕设置为 3840×2160 后全屏使用原生分辨率；顶部显示三维操作区实际尺寸，不以低分辨率画面拉伸。桌面为 1.4×1.2 m。表盘两档共用刻度线、保留两行数字。
 
 ## 操作
 

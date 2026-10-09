@@ -37,11 +37,12 @@ for kind, unit, outer, inner in [
         return (centre[0]+radius/spec['width']*2048*math.cos(angle),
                 centre[1]-radius/spec['height']*2048*math.sin(angle))
     angles=[spec['zero_degrees']-i*spec['sweep_degrees']/3 for i in [-1,0,1,2,3]]
-    for radius, values, number_radius in [(.042,outer,.047),(.0365,inner,.0315)]:
-        for i in range(-spec['negative_intervals'],spec['positive_intervals']+1):
-            angle=spec['zero_degrees']-i*spec['sweep_degrees']/spec['positive_intervals']
-            length=.0027 if i%10==0 else .0016 if i%5==0 else .0010
-            d.line((polar(radius,angle),polar(radius-length,angle)),fill='#111817',width=10 if i%10==0 else 7)
+    # One physical set of divisions serves both ranges; two rows of numbers.
+    for i in range(-spec['negative_intervals'],spec['positive_intervals']+1):
+        angle=spec['zero_degrees']-i*spec['sweep_degrees']/spec['positive_intervals']
+        length=.0027 if i%10==0 else .0016 if i%5==0 else .0010
+        d.line((polar(.042,angle),polar(.042-length,angle)),fill='#111817',width=10 if i%10==0 else 7)
+    for values, number_radius in [(outer,.047),(inner,.035)]:
         for angle, value in zip(angles,values):
             label(d,polar(number_radius,angle),value,78)
     label(d,(1050,1150),unit,230)

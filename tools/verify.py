@@ -59,7 +59,7 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'])
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 98 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 100 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
     if len(electricity_cases) < 49 or any(int(case.get('assertions', '0')) < 1 for case in cases):

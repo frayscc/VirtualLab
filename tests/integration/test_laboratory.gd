@@ -133,3 +133,33 @@ func test_battery_count_changes_model_without_changing_identity_or_other_supplie
 		assert_eq(lab.cell_count.selected, count - 1)
 	lab.session.select(second.id)
 	assert_eq(lab.cell_count.selected, 3)
+
+func test_focus_mode_returns_space_without_losing_selection() -> void:
+	var item: EquipmentState = lab.session.add_equipment(EquipmentCatalog.definitions()[0])
+	await wait_physics_frames(3)
+	var initial_width: float = lab.viewport_container.size.x
+	assert_true(lab.inspector_panel.visible)
+	lab.find_child("FocusWorkspace", true, false).pressed.emit()
+	await wait_physics_frames(3)
+	assert_false(lab.library_panel.visible)
+	assert_false(lab.inspector_panel.visible)
+	assert_gt(lab.viewport_container.size.x, initial_width + 300.0)
+	assert_eq(lab.session.selected_id, item.id)
+	lab.find_child("FocusWorkspace", true, false).pressed.emit()
+	await wait_physics_frames(3)
+	assert_true(lab.library_panel.visible)
+	assert_true(lab.inspector_panel.visible)
+
+func test_4k_layout_preserves_native_3d_pixels_and_large_workspace() -> void:
+	var host: SubViewport = SubViewport.new()
+	host.size = Vector2i(3840, 2160)
+	add_child_autofree(host)
+	var large_lab: Control = LAB_SCENE.instantiate()
+	host.add_child(large_lab)
+	await wait_physics_frames(5)
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "disabled")
+	assert_eq(large_lab.subviewport.size, Vector2i(large_lab.viewport_container.size))
+	assert_gt(large_lab.subviewport.size.x, 3500)
+	assert_gt(large_lab.subviewport.size.y, 2000)
+	assert_false(large_lab.inspector_panel.visible)
+	assert_eq(large_lab.subviewport.msaa_3d, Viewport.MSAA_4X)

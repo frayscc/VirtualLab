@@ -23,6 +23,10 @@ func test_dial_has_ten_intervals_per_label_and_physical_pointer_alignment() -> v
 		var texture: Texture2D = load("res://assets/textures/equipment/" + String(kind) + "_dial.png")
 		var image: Image = texture.get_image()
 		var centre_y: float = (0.0395 + 0.077 / 2.0 - 0.015) / 0.077 * 2048.0
+		# The old second row of ticks must be absent; both ranges share the outer row.
+		var shared_angle: float = deg_to_rad(100.0)
+		var inner_pixel: Color = image.get_pixel(roundi(1024.0 + 0.0362 / 0.086 * 2048.0 * cos(shared_angle)), roundi(centre_y - 0.0362 / 0.077 * 2048.0 * sin(shared_angle)))
+		assert_gt(inner_pixel.r, 0.8, "no duplicate inner tick row")
 		for i: int in range(21):
 			var angle: float = deg_to_rad(112.0 - float(i) * 1.2)
 			var pixel: Color = image.get_pixel(roundi(1024.0 + 0.0415 / 0.086 * 2048.0 * cos(angle)), roundi(centre_y - 0.0415 / 0.077 * 2048.0 * sin(angle)))

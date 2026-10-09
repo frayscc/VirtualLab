@@ -227,17 +227,18 @@ func pick_wire(screen: Vector2) -> String:
 	return best
 
 func build_table() -> void:
-	LabGeometry.box(self, Vector3(1.84, 0.055, 1.04), Vector3(0, -0.03, 0), Color("b9a783"))
-	LabGeometry.box(self, Vector3(1.8, 0.008, 1.0), Vector3(0, -0.004, 0), Color("426069"))
-	for x: float in [-0.78, 0.78]:
-		for z: float in [-0.40, 0.40]:
+	var tabletop: Vector2 = LabSession.TABLE_HALF * 2.0
+	LabGeometry.box(self, Vector3(tabletop.x + 0.04, 0.055, tabletop.y + 0.04), Vector3(0, -0.03, 0), Color("b9a783"))
+	LabGeometry.box(self, Vector3(tabletop.x, 0.008, tabletop.y), Vector3(0, -0.004, 0), Color("426069"))
+	for x: float in [-0.58, 0.58]:
+		for z: float in [-0.50, 0.50]:
 			LabGeometry.box(self, Vector3(0.045, 0.70, 0.045), Vector3(x, -0.40, z), Color("7b898e"))
 	LabGeometry.box(self, Vector3(8, 0.04, 8), Vector3(0, -0.78, 0), Color("283e49"))
 	# Centimetre grid: a placement aid, with no electrical meaning.
-	for i: int in range(-8, 9):
-		LabGeometry.box(self, Vector3(0.001, 0.001, 0.96), Vector3(i * 0.1, 0.0006, 0), Color("557179"))
-	for i: int in range(-4, 5):
-		LabGeometry.box(self, Vector3(1.76, 0.001, 0.001), Vector3(0, 0.0006, i * 0.1), Color("557179"))
+	for i: int in range(-6, 7):
+		LabGeometry.box(self, Vector3(0.001, 0.001, tabletop.y - 0.04), Vector3(i * 0.1, 0.0006, 0), Color("557179"))
+	for i: int in range(-5, 6):
+		LabGeometry.box(self, Vector3(tabletop.x - 0.04, 0.001, 0.001), Vector3(0, 0.0006, i * 0.1), Color("557179"))
 
 func _add_view(item: EquipmentState) -> void:
 	var view: EquipmentView = EquipmentView.new()

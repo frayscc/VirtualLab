@@ -36,6 +36,11 @@ var reset_dialog: ConfirmationDialog
 var supply_choice: OptionButton
 var cell_count: OptionButton
 var cell_controls: VBoxContainer
+var library_panel: Control
+var inspector_panel: Control
+var focus_button: Button
+var focused_workspace: bool = false
+var render_size: Label
 
 func _ready() -> void:
 	theme = load("res://assets/classroom_theme.tres")
@@ -66,20 +71,22 @@ func build_ui() -> void:
 	margin.name = "LayoutMargin"
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	add_child(margin)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.name = "Layout"
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 6)
 	margin.add_child(column)
 	var toolbar: HBoxContainer = HBoxContainer.new()
 	toolbar.name = "Toolbar"
-	toolbar.custom_minimum_size.y = 52
+	toolbar.custom_minimum_size.y = 36
 	column.add_child(toolbar)
-	var title: Label = label("VirtualLab  /  电学实验室", 24)
+	var title: Label = label("VirtualLab · 电学", 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar.add_child(title)
-	toolbar.add_child(label("PHASE 3 · 电学测量", 14))
+	focus_button = button(toolbar, "收起面板 [Tab]", _toggle_focus, "FocusWorkspace")
+	focus_button.size_flags_horizontal = Control.SIZE_FILL
+	button(toolbar, "全屏 [F11]", _toggle_fullscreen, "Fullscreen").size_flags_horizontal = Control.SIZE_FILL
 	wiring_button = button(toolbar, "接线模式 [W]", _toggle_wiring, "WiringMode")
 	wiring_button.toggle_mode = true
 	wiring_button.size_flags_horizontal = Control.SIZE_FILL
@@ -88,15 +95,15 @@ func build_ui() -> void:
 	var workspace: HBoxContainer = HBoxContainer.new()
 	workspace.name = "WorkspaceRow"
 	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	workspace.add_theme_constant_override("separation", 12)
+	workspace.add_theme_constant_override("separation", 6)
 	column.add_child(workspace)
-	var library: VBoxContainer = panel(workspace, 190)
+	var library: VBoxContainer = panel(workspace, 166)
+	library_panel = workspace.get_child(workspace.get_child_count() - 1)
 	library.add_child(label("器材库", 20))
-	library.add_child(label("点击添加到实验台", 14))
 	library.add_child(label("电源电池节数", 13))
 	supply_choice = _cell_selector(library, "SupplyCellChoice")
 	var library_scroll: ScrollContainer = ScrollContainer.new()
-	library_scroll.custom_minimum_size.y = 328
+	library_scroll.custom_minimum_size.y = 300
 	library_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	library.add_child(library_scroll)
 	var equipment_list: VBoxContainer = VBoxContainer.new()
@@ -112,16 +119,17 @@ func build_ui() -> void:
 		wire_choice.add_item(caption_text)
 	wire_choice.item_selected.connect(_change_wire_color)
 	library.add_child(wire_choice)
-	library.add_child(label("七类器材均可接线。\n接线前先核对量程。", 13))
 	var centre: VBoxContainer = VBoxContainer.new()
 	centre.name = "ViewColumn"
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	workspace.add_child(centre)
 	var viewport_header: HBoxContainer = HBoxContainer.new()
 	centre.add_child(viewport_header)
-	var caption: Label = label("实验台  1.8 × 1.0 m", 15)
+	var caption: Label = label("实验台  1.4 × 1.2 m", 14)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_header.add_child(caption)
+	render_size = label("", 13)
+	viewport_header.add_child(render_size)
 	counter = label("0 / 40 件", 14)
 	viewport_header.add_child(counter)
 	viewport_container = SubViewportContainer.new()
@@ -138,16 +146,17 @@ func build_ui() -> void:
 	subviewport.msaa_3d = Viewport.MSAA_4X
 	subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport_container.add_child(subviewport)
+	subviewport.size_changed.connect(_update_render_size)
 	world = LabWorld.new()
 	world.name = "World"
 	subviewport.add_child(world)
 	world.bind_session(session)
 	get_window().focus_exited.connect(world.cancel_interaction)
-	centre.add_child(label("左键拖动器材  ·  右键旋转视角  ·  中键平移  ·  滚轮缩放", 13))
-	var inspector: VBoxContainer = panel(workspace, 222)
+	var inspector: VBoxContainer = panel(workspace, 228)
+	inspector_panel = workspace.get_child(workspace.get_child_count() - 1)
 	inspector.add_child(label("器材属性", 20))
 	properties = label("", 14)
-	properties.custom_minimum_size = Vector2(198, 110)
+	properties.custom_minimum_size = Vector2(198, 88)
 	properties.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspector.add_child(properties)
 	cell_controls = VBoxContainer.new()
@@ -219,8 +228,7 @@ func build_ui() -> void:
 	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
 	button(inspector, "近看器材", _inspect_selected, "InspectEquipment")
 	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
-	inspector.add_child(label("W  切换接线 / 摆放\nR  旋转 15°\nDelete  删除器材 / 导线\nEsc  取消接线与选择\n单击闸刀 / 空格  操作开关\n拖动滑片  调节变阻器\n\n选中后拖动可自由摆放。\n桌面边缘自动限制位置。", 13))
-	status = label("准备就绪 · 从左侧添加器材开始。", 14)
+	status = label("左键摆放 · 右键旋转视角 · 中键平移 · 滚轮缩放 · W 接线 · R 旋转 · Delete 删除", 13)
 	column.add_child(status)
 	reset_dialog = ConfirmationDialog.new()
 	reset_dialog.title = "清空实验台"
@@ -240,7 +248,7 @@ func button(parent: Node, text: String, callback: Callable, node_name: String) -
 	var result: Button = Button.new()
 	result.name = node_name
 	result.text = text
-	result.custom_minimum_size.y = 40
+	result.custom_minimum_size.y = 32
 	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Keep 3D keyboard shortcuts usable after clicking toolbar/library controls.
 	result.focus_mode = Control.FOCUS_NONE
@@ -254,7 +262,7 @@ func panel(parent: Node, width: float) -> VBoxContainer:
 	parent.add_child(background)
 	var margin: MarginContainer = MarginContainer.new()
 	for side: String in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	background.add_child(margin)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -262,7 +270,7 @@ func panel(parent: Node, width: float) -> VBoxContainer:
 	margin.add_child(scroll)
 	var contents: VBoxContainer = VBoxContainer.new()
 	contents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	contents.add_theme_constant_override("separation", 12)
+	contents.add_theme_constant_override("separation", 6)
 	scroll.add_child(contents)
 	return contents
 
@@ -307,6 +315,7 @@ func _refresh_properties(id: String) -> void:
 	if not reading_id.is_empty() and id != reading_id:
 		_exit_reading()
 	var selected: bool = session.equipment.has(id)
+	inspector_panel.visible = not focused_workspace and (selected or not world.selected_wire.is_empty())
 	rotate_left.disabled = not selected
 	rotate_right.disabled = not selected
 	delete_button.disabled = not selected
@@ -323,10 +332,32 @@ func _refresh_properties(id: String) -> void:
 		item.definition.footprint.x * 100, item.definition.footprint.y * 100]
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11:
+			_toggle_fullscreen()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_TAB and not get_viewport().gui_get_focus_owner() is LineEdit:
+			_toggle_focus()
+			get_viewport().set_input_as_handled()
 	if world != null and event is InputEventMouseButton:
 		var button_event: InputEventMouseButton = event
 		if not button_event.pressed:
 			world.cancel_interaction(button_event.button_index)
+
+func _update_render_size() -> void:
+	render_size.text = "原生渲染 %d × %d  ·  " % [subviewport.size.x, subviewport.size.y]
+
+func _toggle_focus() -> void:
+	world.cancel_interaction()
+	focused_workspace = not focused_workspace
+	library_panel.visible = not focused_workspace
+	focus_button.text = "展开面板 [Tab]" if focused_workspace else "收起面板 [Tab]"
+	_refresh_properties(session.selected_id)
+
+func _toggle_fullscreen() -> void:
+	world.cancel_interaction()
+	var window: Window = get_window()
+	window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 func _inspect_selected() -> void:
 	_exit_reading()
@@ -377,6 +408,7 @@ func _on_connection_hint(text: String) -> void:
 	status.text = text
 
 func _on_wire_selection(id: String) -> void:
+	inspector_panel.visible = not focused_workspace and (not id.is_empty() or not session.selected_id.is_empty())
 	wire_delete.visible = not id.is_empty()
 	if id.is_empty():
 		_refresh_properties(session.selected_id)
