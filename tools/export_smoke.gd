@@ -27,7 +27,8 @@ func _run() -> void:
 	valid = valid and absf(float(current) - 0.3) < 1e-8 and absf(float(voltage) - 3.0) < 1e-8
 	valid = valid and MeterScale.spec.positive_intervals == 30
 	valid = valid and FileAccess.file_exists("res://assets/models/meter_scale.json")
-	for excluded: String in ["res://tests", "res://tools", "res://addons/gut", "res://references"]:
+	# These paths must be absent in the exported product, including ignored references.
+	for excluded: String in ["res://tests", "res://tools", "res://addons/gut", "res://references"]: # lint:ignore res_path
 		valid = valid and not DirAccess.dir_exists_absolute(excluded)
 	for view: EquipmentView in lab.world.views.values():
 		valid = valid and view.model != null and not view.terminals.is_empty()
