@@ -22,7 +22,11 @@ var filament: Node3D
 var burned: bool = false
 var meter_target: float = 0.0
 var meter_velocity: float = 0.0
+var meter_elapsed: float = 0.0
 var burn_effect: LampBurnEffect
+var rotor: Node3D
+var fan: Node3D
+var motor_speed: float = 0.0
 var nameplate: TextMesh
 
 func setup(item: EquipmentState) -> void:
@@ -41,6 +45,8 @@ func _rebuild() -> void:
 	slider = null
 	filament = null
 	nameplate = null
+	rotor = null
+	fan = null
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -68,11 +74,11 @@ func _rebuild() -> void:
 	selection_ring.visible = selected
 	hover_ring.visible = hovered
 	_build_terminals()
-	if item.definition.kind == &"switch":
-		switch_pivot = model.find_child("switch__KnifePivot", true, false) as Node3D
+	if item.definition.kind in [&"switch", &"spdt"]:
+		switch_pivot = model.find_child("*__KnifePivot", true, false) as Node3D
 		if switch_pivot != null:
 			switch_open_rotation = switch_pivot.rotation
-	if item.definition.kind in [&"ammeter", &"voltmeter"]:
+	if item.definition.kind in [&"ammeter", &"voltmeter", &"galvanometer"]:
 		meter_pivot = model.find_child("*__NeedlePivot", true, false) as Node3D
 	if item.definition.kind == &"rheostat":
 		slider = model.find_child("*__Slider", true, false) as Node3D
@@ -91,6 +97,22 @@ func _rebuild() -> void:
 		lamp_light.omni_range = 0.12
 		add_child(lamp_light)
 		set_brightness(brightness)
+	if item.definition.kind == &"led":
+		filament = model.find_child("*__LED_Emitter", true, false) as Node3D
+		lamp_surface = LabGeometry.material(Color("24543b"))
+		lamp_surface.emission_enabled = true
+		lamp_surface.emission = Color("52ff8a")
+		if filament is MeshInstance3D:
+			(filament as MeshInstance3D).material_override = lamp_surface
+		lamp_light = OmniLight3D.new()
+		lamp_light.position = Vector3(0, 0.022, 0)
+		lamp_light.light_color = Color("6bffa4")
+		lamp_light.omni_range = 0.035
+		add_child(lamp_light)
+		set_brightness(0.0)
+	if item.definition.kind == &"motor":
+		rotor = model.find_child("*__Rotor", true, false) as Node3D
+		fan = model.find_child("*__FanPivot", true, false) as Node3D
 	_prepare_materials(model)
 	if item.definition.kind in [&"resistor", &"rheostat"]:
 		_build_nameplate()
@@ -113,13 +135,23 @@ func set_switch_closed(closed: bool) -> void:
 	if switch_pivot != null:
 		switch_pivot.rotation = Vector3.ZERO if closed else switch_open_rotation
 
+func set_throw(value: int) -> void:
+	if switch_pivot != null:
+		switch_pivot.rotation = switch_open_rotation if value == 0 else Vector3(0, 0, PI if value == 1 else 0.0)
+
+func advance_motor(delta: float) -> void:
+	if fan != null and rotor != null and is_finite(motor_speed) and is_finite(delta) and delta > 0.0:
+		var angle: float = fmod(motor_speed * minf(delta, 0.1), TAU)
+		fan.rotate_x(angle)
+		rotor.rotate_x(angle)
+
 func set_brightness(value: float) -> void:
 	brightness = clampf(value, 0.0, 1.0)
 	if lamp_surface == null:
 		return
-	lamp_surface.albedo_color = Color("ffcf7e") if brightness > 0.0 else Color("40271a")
+	lamp_surface.albedo_color = (Color("82ffad") if brightness > 0.0 else Color("24543b")) if state.definition.kind == &"led" else (Color("ffcf7e") if brightness > 0.0 else Color("40271a"))
 	lamp_surface.emission_energy_multiplier = brightness * 5.0
-	lamp_light.light_energy = brightness * 0.4
+	lamp_light.light_energy = brightness * (0.04 if state.definition.kind == &"led" else 0.4)
 	lamp_light.visible = brightness > 0.001
 
 func sync_state() -> void:
@@ -137,24 +169,29 @@ func set_hovered(value: bool) -> void:
 	hover_ring.visible = value
 
 func _terminal_caption(key: String) -> String:
-	if state.definition.kind in [&"ammeter", &"voltmeter"]:
+	if state.definition.kind in [&"ammeter", &"voltmeter", &"galvanometer"]:
+		if state.definition.kind == &"galvanometer":
+			return {"n": "负极 −", "low": "G₀ · 100 Ω", "high": "G₁ · 2.5 kΩ"}[key]
 		var unit: String = "A" if state.definition.kind == &"ammeter" else "V"
 		if key == "n":
 			return "负极 −"
 		if key == "low":
 			return ("0.6" if unit == "A" else "3") + " " + unit
 		return ("3" if unit == "A" else "15") + " " + unit
-	return {"p": "正极 +", "n": "负极 −", "a": "A", "b": "B", "left": "A · 电阻丝左端", "right": "B · 电阻丝右端", "rail_left": "C · 滑杆左端", "rail_right": "D · 滑杆右端"}.get(key, key)
+	return {"common": "公共端 C", "one": "接点 1", "two": "接点 2", "p": "正极 +", "n": "负极 −", "a": "A", "b": "B", "left": "A · 电阻丝左端", "right": "B · 电阻丝右端", "rail_left": "C · 滑杆左端", "rail_right": "D · 滑杆右端"}.get(key, key)
 
 func set_meter(reading: Variant, full_scale: float) -> void:
 	if meter_pivot == null:
 		return
+	var previous_target: float = meter_target
 	# A mechanical pointer remains present at rest; unknown numeric readings stay null.
 	meter_pivot.visible = true
 	if reading != null and full_scale > 0.0:
-		meter_target = MeterScale.rotation_for(float(reading), full_scale)
+		meter_target = MeterScale.rotation_for(float(reading), full_scale, state.definition.kind == &"galvanometer")
 	else:
 		meter_target = MeterScale.rotation_for(0.0, 1.0)
+	if meter_target != previous_target:
+		meter_elapsed = 0.0
 
 func _prepare_materials(root: Node3D) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
@@ -202,17 +239,19 @@ func set_nameplate(resistance: float) -> void:
 
 func _process(delta: float) -> void:
 	advance_meter(delta)
+	advance_motor(delta)
 
 func advance_meter(delta: float) -> void:
 	if meter_pivot == null or not meter_pivot.visible or not is_finite(delta) or delta <= 0.0:
 		return
-	if delta >= 3.0:
+	meter_elapsed += minf(delta, 3.0)
+	if meter_elapsed >= 3.0:
 		meter_pivot.rotation.z = meter_target
 		meter_velocity = 0.0
 		return
 	# Exact underdamped step solution, stable even at low frame rates.
-	var damping: float = 10.0
-	var frequency: float = 17.0
+	var damping: float = 3.5
+	var frequency: float = 13.0
 	var displacement: float = meter_pivot.rotation.z - meter_target
 	var sine_term: float = (meter_velocity + damping * displacement) / frequency
 	var decay: float = exp(-damping * delta)
@@ -220,7 +259,7 @@ func advance_meter(delta: float) -> void:
 	var sine: float = sin(frequency * delta)
 	var next: float = decay * (displacement * cosine + sine_term * sine)
 	meter_velocity = decay * ((-damping * displacement + frequency * sine_term) * cosine + (-damping * sine_term - frequency * displacement) * sine)
-	meter_pivot.rotation.z = clampf(meter_target + next, MeterScale.rotation_for(1.055, 1.0), MeterScale.rotation_for(-1.0 / 3.0, 1.0))
+	meter_pivot.rotation.z = clampf(meter_target + next, MeterScale.rotation_for(1.055, 1.0, state.definition.kind == &"galvanometer"), MeterScale.rotation_for(-1.055 if state.definition.kind == &"galvanometer" else -1.0 / 3.0, 1.0, state.definition.kind == &"galvanometer"))
 	if absf(next) < 0.00001 and absf(meter_velocity) < 0.0001:
 		meter_pivot.rotation.z = meter_target
 		meter_velocity = 0.0

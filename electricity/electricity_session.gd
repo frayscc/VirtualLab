@@ -6,6 +6,9 @@ signal result_changed(result: CircuitResult)
 signal component_changed(id: String)
 
 const TERMINAL_MAPS: Dictionary = {
+	"spdt": {"common": "common", "one": "one", "two": "two"},
+	"led": {"left": "a", "right": "b"}, "motor": {"left": "a", "right": "b"},
+	"galvanometer": {"common": "n", "low": "low", "high": "high"},
 	"supply": {"positive": "p", "negative": "n"},
 	"bulb": {"left": "a", "right": "b"},
 	"switch": {"left": "a", "right": "b"},
@@ -46,7 +49,11 @@ func _add(item: EquipmentState) -> void:
 			kind = "lamp"
 			parameters = {"resistance": 6.0, "rated_power": 1.5, "failure_energy": 3.0, "burned": false, "temperature_dependent": true}
 		"switch": parameters = {"closed": false}
-		"resistor": parameters = {"resistance": 10.0}
+		"resistor": parameters = {"resistance": float(str(item.definition.variant)) if not str(item.definition.variant).is_empty() else 10.0}
+		"spdt": parameters = {"throw": 0}
+		"led": parameters = {"forward_voltage": 2.0, "resistance": 20.0, "rated_current": 0.02}
+		"motor": parameters = {"resistance": 4.0, "constant": 0.02, "drag": 0.00004, "stalled": false}
+		"galvanometer": parameters = {"resistance": 100.0, "series_resistance": 2400.0, "range": 0.0003}
 		"ammeter": parameters = {"three_terminal": true, "low_range": 0.6, "high_range": 3.0}
 		"voltmeter": parameters = {"three_terminal": true, "low_range": 3.0, "high_range": 15.0}
 		"rheostat": parameters = {"resistance": 20.0, "position": 0.5}
@@ -54,6 +61,7 @@ func _add(item: EquipmentState) -> void:
 	if circuit.add_component(CircuitComponent.new(item.id, kind, parameters)):
 		dirty = true
 		topology_changed.emit()
+		component_changed.emit(item.id)
 
 func _remove(id: String) -> void:
 	if circuit.components.has(id):
@@ -100,6 +108,9 @@ func set_parameter(id: String, key: String, value: Variant) -> bool:
 	return true
 
 func toggle_switch(id: String) -> void:
+	if circuit.components.has(id) and circuit.components[id].kind == "spdt":
+		set_parameter(id, "throw", (int(circuit.components[id].parameters.get("throw", 0)) + 1) % 3)
+		return
 	if circuit.components.has(id) and circuit.components[id].kind == "switch":
 		set_parameter(id, "closed", not circuit.components[id].parameters.get("closed", false))
 

@@ -13,6 +13,8 @@ var reading_id: String = ""
 var saved_camera: Dictionary = {}
 var read_button: Button
 var return_reading: Button
+var show_readings: CheckButton
+var motor_stall: CheckButton
 var meter_measurement: Label
 var slider_controls: VBoxContainer
 var slider_resistances: Label
@@ -42,6 +44,7 @@ var library_panel: Control
 var inspector_panel: Control
 var focus_button: Button
 var focused_workspace: bool = false
+var text_size_choice: OptionButton
 var render_size: Label
 
 func _ready() -> void:
@@ -83,12 +86,12 @@ func build_ui() -> void:
 	toolbar.name = "Toolbar"
 	toolbar.custom_minimum_size.y = 36
 	column.add_child(toolbar)
-	var title: Label = label("VirtualLab · 电学", 20)
+	var title: Label = label("VirtualLab · 电学", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar.add_child(title)
-	focus_button = button(toolbar, "收起面板 [Tab]", _toggle_focus, "FocusWorkspace")
+	focus_button = button(toolbar, "收起面板", _toggle_focus, "FocusWorkspace")
 	focus_button.size_flags_horizontal = Control.SIZE_FILL
-	button(toolbar, "全屏 [F11]", _toggle_fullscreen, "Fullscreen").size_flags_horizontal = Control.SIZE_FILL
+	button(toolbar, "全屏", _toggle_fullscreen, "Fullscreen").size_flags_horizontal = Control.SIZE_FILL
 	button(toolbar, "取消接线", _cancel_connection, "CancelConnection").size_flags_horizontal = Control.SIZE_FILL
 	return_toolbar = button(toolbar, "返回实验台", _exit_reading, "ReturnFromReading")
 	return_toolbar.size_flags_horizontal = Control.SIZE_FILL
@@ -100,21 +103,34 @@ func build_ui() -> void:
 	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	workspace.add_theme_constant_override("separation", 6)
 	column.add_child(workspace)
-	var library: VBoxContainer = panel(workspace, 166)
+	var library: VBoxContainer = panel(workspace, 224)
 	library_panel = workspace.get_child(workspace.get_child_count() - 1)
-	library.add_child(label("器材库", 20))
-	library.add_child(label("电源电池节数", 13))
+	library.add_child(label("器材库", 22))
+	library.add_child(label("点击添加 · 拖动摆放", 16))
+	library.add_child(label("电源与通断", 18))
 	supply_choice = _cell_selector(library, "SupplyCellChoice")
-	var library_scroll: ScrollContainer = ScrollContainer.new()
-	library_scroll.custom_minimum_size.y = 352
-	library_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	library.add_child(library_scroll)
-	var equipment_list: VBoxContainer = VBoxContainer.new()
-	equipment_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	library_scroll.add_child(equipment_list)
+	var definitions: Dictionary = {}
 	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
-		button(equipment_list, "+  " + definition.display_name, _add_equipment.bind(definition), "Add_" + str(definition.kind))
-	library.add_child(label("导线颜色", 13))
+		definitions[definition.kind] = definition
+	for kind: StringName in [&"supply", &"switch", &"spdt"]:
+		_library_button(library, definitions[kind])
+	library.add_child(label("负载与调节", 18))
+	for kind: StringName in [&"bulb", &"led", &"motor", &"rheostat"]:
+		_library_button(library, definitions[kind])
+	library.add_child(label("定值电阻 / Ω", 18))
+	var presets: GridContainer = GridContainer.new()
+	presets.name = "ResistancePresets"
+	presets.columns = 3
+	library.add_child(presets)
+	for resistance: int in [5, 10, 15, 20, 25, 30]:
+		var definition: EquipmentDefinition = EquipmentCatalog.resistor_definition(resistance)
+		var preset: Button = button(presets, str(resistance), _add_equipment.bind(definition), "Add_resistor" if resistance == 10 else "Add_resistor_" + str(resistance))
+		preset.add_theme_font_size_override("font_size", 20)
+		preset.tooltip_text = "添加 %d Ω 定值电阻" % resistance
+	library.add_child(label("测量仪表", 18))
+	for kind: StringName in [&"ammeter", &"voltmeter", &"galvanometer"]:
+		_library_button(library, definitions[kind])
+	library.add_child(label("导线颜色", 18))
 	var wire_choice: OptionButton = OptionButton.new()
 	wire_choice.name = "WireColor"
 	wire_choice.custom_minimum_size.y = 44
@@ -134,6 +150,7 @@ func build_ui() -> void:
 	viewport_header.add_child(caption)
 	render_size = label("", 13)
 	viewport_header.add_child(render_size)
+	render_size.visible = false
 	counter = label("0 / 40 件", 14)
 	viewport_header.add_child(counter)
 	viewport_container = SubViewportContainer.new()
@@ -143,6 +160,18 @@ func build_ui() -> void:
 	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_container.custom_minimum_size = Vector2(340, 300)
 	centre.add_child(viewport_container)
+	var guide: Label = label("点接线柱接线 · 拖器材摆放 · 点闸刀切换", 16)
+	guide.name = "OperationGuide"
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	viewport_container.add_child(guide)
+	guide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	guide.offset_left = 10
+	guide.offset_right = -10
+	guide.offset_top = -28
+	guide.offset_bottom = -4
+	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	guide.add_theme_color_override("font_outline_color", Color("101f2a"))
+	guide.add_theme_constant_override("outline_size", 4)
 	subviewport = SubViewport.new()
 	subviewport.name = "LabViewport"
 	subviewport.size = Vector2i(700, 600)
@@ -156,11 +185,11 @@ func build_ui() -> void:
 	subviewport.add_child(world)
 	world.bind_session(session)
 	get_window().focus_exited.connect(world.cancel_interaction)
-	var inspector: VBoxContainer = panel(workspace, 228)
+	var inspector: VBoxContainer = panel(workspace, 260)
 	inspector_panel = workspace.get_child(workspace.get_child_count() - 1)
 	inspector.add_child(label("器材属性", 20))
-	properties = label("", 14)
-	properties.custom_minimum_size = Vector2(198, 88)
+	properties = label("", 16)
+	properties.custom_minimum_size = Vector2(230, 60)
 	properties.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspector.add_child(properties)
 	cell_controls = VBoxContainer.new()
@@ -218,7 +247,20 @@ func build_ui() -> void:
 	impedance_input.step = 0.001
 	impedance_input.value_changed.connect(_change_impedance)
 	ideal_controls.add_child(impedance_input)
-	meter_measurement = label("", 22)
+	show_readings = CheckButton.new()
+	show_readings.name = "ShowReferenceReadings"
+	show_readings.text = "显示参考读数"
+	show_readings.custom_minimum_size.y = 44
+	show_readings.focus_mode = Control.FOCUS_NONE
+	show_readings.toggled.connect(_change_reading_visibility)
+	electrical_controls.add_child(show_readings)
+	motor_stall = CheckButton.new()
+	motor_stall.name = "MotorStalled"
+	motor_stall.text = "堵转（固定转轴）"
+	motor_stall.custom_minimum_size.y = 44
+	motor_stall.toggled.connect(_change_motor_stall)
+	electrical_controls.add_child(motor_stall)
+	meter_measurement = label("", 18)
 	meter_measurement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	electrical_controls.add_child(meter_measurement)
 	read_button = button(electrical_controls, "表盘读数特写", _enter_reading, "ReadMeter")
@@ -237,12 +279,26 @@ func build_ui() -> void:
 	wire_delete.visible = false
 	var rotate_row: HBoxContainer = HBoxContainer.new()
 	inspector.add_child(rotate_row)
-	rotate_left = button(rotate_row, "↶ 15°", _rotate.bind(-PI / 12.0), "RotateLeft")
-	rotate_right = button(rotate_row, "↷ 15°", _rotate.bind(PI / 12.0), "RotateRight")
+	rotate_left = button(rotate_row, "↶ 左旋", _rotate.bind(-PI / 4.0), "RotateLeft")
+	rotate_right = button(rotate_row, "↷ 右旋", _rotate.bind(PI / 4.0), "RotateRight")
 	button(inspector, "近看器材", _inspect_selected, "InspectEquipment")
 	delete_button = button(inspector, "删除器材", _delete_selected, "DeleteEquipment")
-	status = label("点接线柱接线 · 拖器材摆放 · 触屏空白处单指转视角、双指平移/缩放", 13)
-	column.add_child(status)
+	var footer: HBoxContainer = HBoxContainer.new()
+	column.add_child(footer)
+	status = label("右键转视角 · 滚轮缩放 · 双指平移/缩放", 16)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	footer.add_child(status)
+	text_size_choice = OptionButton.new()
+	text_size_choice.name = "TextSizeChoice"
+	text_size_choice.add_item("标准字号")
+	text_size_choice.add_item("大字号")
+	text_size_choice.custom_minimum_size.y = 36
+	text_size_choice.item_selected.connect(_change_text_size)
+	footer.add_child(text_size_choice)
+	var author: Label = label("fray@SMS", 16)
+	author.name = "AuthorCredit"
+	footer.add_child(author)
 	reset_dialog = ConfirmationDialog.new()
 	reset_dialog.title = "清空实验台"
 	reset_dialog.dialog_text = "删除当前所有器材？本阶段尚未提供撤销。"
@@ -256,6 +312,23 @@ func label(text: String, font_size: int) -> Label:
 	result.text = text
 	result.add_theme_font_size_override("font_size", font_size)
 	return result
+
+func _change_text_size(index: int) -> void:
+	var multiplier: float = 1.25 if index == 1 else 1.0
+	for child: Node in find_children("*", "Control", true, false):
+		var control: Control = child as Control
+		if not control.has_meta("base_font_size"):
+			control.set_meta("base_font_size", control.get_theme_font_size("font_size"))
+		control.add_theme_font_size_override("font_size", roundi(float(control.get_meta("base_font_size")) * multiplier))
+	library_panel.custom_minimum_size.x = 224.0 * multiplier
+	inspector_panel.custom_minimum_size.x = 260.0 * multiplier
+
+func _library_button(parent: Node, definition: EquipmentDefinition) -> void:
+	var item: Button = button(parent, "+  " + definition.display_name, _add_equipment.bind(definition), "Add_" + str(definition.kind))
+	item.add_theme_font_size_override("font_size", 20)
+	item.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	item.custom_minimum_size.y = 50
+	item.tooltip_text = "添加" + definition.display_name
 
 func button(parent: Node, text: String, callback: Callable, node_name: String) -> Button:
 	var result: Button = Button.new()
@@ -341,9 +414,7 @@ func _refresh_properties(id: String) -> void:
 	var item: EquipmentState = session.equipment[id]
 	if item.definition.kind == &"supply":
 		cell_count.select(int(str(item.definition.variant)) - 1)
-	properties.text = "%s\n\n位置 X  %.3f m\n位置 Z  %.3f m\n旋转     %.0f°\n\n尺寸     %.0f × %.0f cm" % [
-		item.definition.display_name, item.position.x, item.position.z, rad_to_deg(item.yaw),
-		item.definition.footprint.x * 100, item.definition.footprint.y * 100]
+	properties.text = "%s\n尺寸 %.0f × %.0f cm" % [item.definition.display_name, item.definition.footprint.x * 100, item.definition.footprint.y * 100]
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -376,7 +447,7 @@ func _toggle_focus() -> void:
 	world.cancel_interaction()
 	focused_workspace = not focused_workspace
 	library_panel.visible = not focused_workspace
-	focus_button.text = "展开面板 [Tab]" if focused_workspace else "收起面板 [Tab]"
+	focus_button.text = "展开面板 [Tab]" if focused_workspace else "收起面板"
 	_refresh_properties(session.selected_id)
 
 func _toggle_fullscreen() -> void:
@@ -454,8 +525,12 @@ func _refresh_electrical(id: String) -> void:
 	if not electrical_controls.visible:
 		return
 	var component: CircuitComponent = electricity.circuit.components[id]
-	var is_switch: bool = component.kind == "switch"
-	var is_meter: bool = component.kind in ["ammeter", "voltmeter"]
+	var is_switch: bool = component.kind in ["switch", "spdt"]
+	var is_meter: bool = component.kind in ["ammeter", "voltmeter", "galvanometer"]
+	show_readings.visible = is_meter
+	measurement.visible = not is_meter or show_readings.button_pressed
+	motor_stall.visible = component.kind == "motor"
+	motor_stall.set_pressed_no_signal(component.parameters.get("stalled", false))
 	thermal_check.visible = component.kind == "lamp"
 	thermal_check.set_pressed_no_signal(component.parameters.get("temperature_dependent", false))
 	thermal_check.tooltip_text = "稳态电热近似；电阻值为额定热态电阻。取消后使用恒定电阻。"
@@ -480,6 +555,8 @@ func _refresh_electrical(id: String) -> void:
 	replace_button.visible = component.kind == "lamp" and component.parameters.get("burned", false)
 	switch_button.visible = is_switch
 	switch_button.text = "断开开关" if component.parameters.get("closed", false) else "闭合开关"
+	if component.kind == "spdt":
+		switch_button.text = ["断开 → 接点 1", "接点 1 → 接点 2", "接点 2 → 断开"][int(component.parameters.get("throw", 0))]
 	parameter_input.visible = not is_switch and not is_meter
 	parameter_label.visible = not is_switch and not is_meter
 	if not is_switch and not is_meter:
@@ -488,7 +565,13 @@ func _refresh_electrical(id: String) -> void:
 		parameter_label.text = ("电动势 / V" if component.value("internal_resistance", 0.0) > 0.0 else "电压 / V") if component.kind == "source" else "仿真电阻 / Ω"
 		if component.kind == "lamp" and component.parameters.get("temperature_dependent", false):
 			parameter_label.text = "额定热态电阻 / Ω"
-		var key: String = "voltage" if component.kind == "source" else "resistance"
+		var key: String = "voltage" if component.kind == "source" else "forward_voltage" if component.kind == "led" else "resistance"
+		if component.kind == "led":
+			parameter_label.text = "LED阈值 / V · 需串联限流"
+			parameter_input.min_value = 0.1
+			parameter_input.max_value = 5.0
+		elif component.kind == "motor":
+			parameter_label.text = "电枢电阻 / Ω"
 		parameter_input.set_value_no_signal(float(component.parameters.get(key, 0.0)))
 		parameter_key = key
 	var values: Dictionary = electricity.latest.component_values.get(id, {})
@@ -496,14 +579,23 @@ func _refresh_electrical(id: String) -> void:
 	if thermal_state.visible:
 		thermal_state.text = "稳态电热近似\n当前电阻 %s Ω\n估算灯丝 %s K" % [_number(values.get("resistance")), _number(values.get("temperature_kelvin"))]
 	if is_meter:
-		var unit: String = "A" if component.kind == "ammeter" else "V"
-		meter_measurement.text = "%s %s\n量程 %s %s" % [_number(values.get("reading")), unit, _number(values.get("range")), unit]
-		if values.get("range") != null:
-			meter_measurement.text += "\n分度值 %s %s" % [_number(float(values.range) / 30.0), unit]
+		var sensitive: bool = component.kind == "galvanometer"
+		var unit: String = "µA" if sensitive else "A" if component.kind == "ammeter" else "V"
+		var unit_multiplier: float = 1e6 if sensitive else 1.0
+		var full_scale: float = float(values.get("range", 0.0003 if sensitive else 3.0))
+		meter_measurement.text = "%s量程 %s %s\n分度值 %s %s" % ["±" if sensitive else "", _number(full_scale * unit_multiplier), unit, _number(full_scale * unit_multiplier / 30.0), unit]
+		if show_readings.button_pressed:
+			var reference_value: Variant = null
+			if values.get("reading") != null:
+				reference_value = float(values.reading) * unit_multiplier
+			meter_measurement.text = "参考 %s %s\n" % [_number(reference_value), unit] + meter_measurement.text
+		if sensitive:
+			meter_measurement.text += "\nG₀ 100 Ω · G₁ 2.5 kΩ"
 		for diagnostic: Dictionary in electricity.latest.diagnostics:
 			if diagnostic.get("component_id") == id:
 				meter_measurement.text += "\n" + _diagnostic_text(diagnostic.get("code", ""))
-	measurement.text = "%s\nU  %s V\nI  %s A\nP  %s W" % ["量程柱 → 负极" if is_meter else "正极 → 负极" if component.kind == "source" else "A → B", _number(values.get("voltage")), _number(values.get("current")), _number(values.get("power"))]
+	var direction: String = "C → " + ("断开" if int(component.parameters.get("throw", 0)) == 0 else str(component.parameters["throw"])) if component.kind == "spdt" else "量程柱 → 负极" if is_meter else "正极 → 负极" if component.kind == "source" else "A → B"
+	measurement.text = "%s\nU  %s V\nI  %s A\nP  %s W" % [direction, _number(values.get("voltage")), _number(values.get("current")), _number(values.get("power"))]
 
 func _number(value: Variant) -> String:
 	return "未确定" if value == null else "%.4f" % float(value)
@@ -523,7 +615,13 @@ func _on_result(result: CircuitResult) -> void:
 			return
 
 func _diagnostic_text(code: String) -> String:
-	return {"meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
+	return {"led_over_current": "LED过流 · 请增加串联电阻", "led_reverse_voltage": "LED反向电压过大", "diode_nonconvergence": "LED电路未收敛", "meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
+
+func _change_reading_visibility(_enabled: bool) -> void:
+	_refresh_electrical(session.selected_id)
+
+func _change_motor_stall(enabled: bool) -> void:
+	electricity.set_parameter(session.selected_id, "stalled", enabled)
 
 func _change_slider(value: float) -> void:
 	electricity.set_parameter(session.selected_id, "position", value)
@@ -536,7 +634,7 @@ func _replace_lamp() -> void:
 
 func _enter_reading() -> void:
 	var id: String = session.selected_id
-	if not reading_id.is_empty() or not session.equipment.has(id) or session.equipment[id].definition.kind not in [&"ammeter", &"voltmeter"]:
+	if not reading_id.is_empty() or not session.equipment.has(id) or session.equipment[id].definition.kind not in [&"ammeter", &"voltmeter", &"galvanometer"]:
 		return
 	var rig: OrbitCamera = world.rig
 	saved_camera = {"target": rig.target, "distance": rig.distance, "azimuth": rig.azimuth, "elevation": rig.elevation, "fov": rig.camera.fov}

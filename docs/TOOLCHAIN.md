@@ -39,3 +39,5 @@ Godot Skill 与 gda 在场景编辑、脚本检查、运行、截图、输入和
 Godot Skill 安装来源提交：`037c03e9858ae748bf66c010aeb9942dbe9b93d6`（GitHub main，Installer archive）。
 
 引擎官方 macOS 安装 ZIP 已与该 release 的 SHA512-SUMS.txt 比对一致；本阶段验证结束已 stop/uninstall gda harness，仅保留隔离 CLI 环境。
+
+2026-10-10：按用户要求联网检索并只读评估Godot UI Skills，采用现有Godot Skill及容器布局/可调字号/窗口尺寸回归，未安装重复工具。评估链接、实际改动与检查见EXTENDED_DEVICES.md。

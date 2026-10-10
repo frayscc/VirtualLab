@@ -24,3 +24,5 @@ PyYAML 6.0.3（https://pypi.org/project/PyYAML/6.0.3/ ，MIT）仅用于 Skill C
 烧灯音效 `assets/audio/lamp_burn.wav` 为本项目合成的原创声音，没有使用商家录音或采样库。使用已登记 MIT Godot Skill 的 `scripts/assets/make_sfx.py`，hit preset、seed=47、duration=0.26 s、peak=-5 dBFS；运行时仅使用本地 PCM WAV。重新生成命令见 Phase 3 改进验收文档。火星、闪光、烟雾均由原创 Godot 几何与材质生成。
 
 Windows 便携包使用官方 4.7.2-stable Windows x64 release template，压缩包 SHA256 固定于 `tools/install_export_templates.py`。`licenses/Godot-LICENSE.txt` 和 `Godot-COPYRIGHT.txt` 原样取自官方 `4.7.2-stable` 标签；与字体 OFL 一起放入便携 ZIP。GUT、Skill、Blender 源文件、测试及用户参考照片均不随 EXE 分发。
+
+0.3.6新增G/SPDT/LED/电动机GLB、G表盘2K贴图与VirtualLab启动/窗口图标均由本项目Python/Blender原创构造，未复制商品照片像素。用户本次提供四张实物照片仅内部参考。只读评估外部UI Skills，未复制其代码/安装运行工具，链接见docs/EXTENDED_DEVICES.md。

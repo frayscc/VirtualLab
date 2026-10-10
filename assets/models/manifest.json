@@ -246,5 +246,110 @@
     "moving_parts": [
       "voltmeter__NeedlePivot"
     ]
+  },
+  "galvanometer": {
+    "footprint": [
+      0.098,
+      0.13
+    ],
+    "height": 0.1,
+    "terminals": {
+      "common": [
+        -0.03,
+        0.015,
+        0.038
+      ],
+      "low": [
+        0.0,
+        0.015,
+        0.038
+      ],
+      "high": [
+        0.03,
+        0.015,
+        0.038
+      ]
+    },
+    "triangles": 13702,
+    "mesh_count": 24,
+    "moving_parts": [
+      "galvanometer__NeedlePivot"
+    ]
+  },
+  "spdt": {
+    "footprint": [
+      0.1,
+      0.065
+    ],
+    "height": 0.08,
+    "terminals": {
+      "one": [
+        -0.036,
+        0.014,
+        -0.014
+      ],
+      "common": [
+        0.0,
+        0.014,
+        -0.014
+      ],
+      "two": [
+        0.036,
+        0.014,
+        -0.014
+      ]
+    },
+    "triangles": 8229,
+    "mesh_count": 18,
+    "moving_parts": [
+      "spdt__KnifePivot"
+    ]
+  },
+  "led": {
+    "footprint": [
+      0.09,
+      0.035
+    ],
+    "height": 0.045,
+    "terminals": {
+      "left": [
+        -0.034,
+        0.014,
+        -0.0
+      ],
+      "right": [
+        0.034,
+        0.014,
+        -0.0
+      ]
+    },
+    "triangles": 5972,
+    "mesh_count": 13,
+    "moving_parts": []
+  },
+  "motor": {
+    "footprint": [
+      0.13,
+      0.07
+    ],
+    "height": 0.08,
+    "terminals": {
+      "left": [
+        -0.045,
+        0.014,
+        0.02
+      ],
+      "right": [
+        -0.02,
+        0.014,
+        0.02
+      ]
+    },
+    "triangles": 9539,
+    "mesh_count": 20,
+    "moving_parts": [
+      "motor__FanPivot",
+      "motor__Rotor"
+    ]
   }
 }

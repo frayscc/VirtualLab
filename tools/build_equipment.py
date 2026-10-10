@@ -70,6 +70,7 @@ def textured_material(key, filename, metal=0, roughness=.6):
     M[key]=mat
 
 for key,filename in [('ammeter_dial','ammeter_dial.png'),('voltmeter_dial','voltmeter_dial.png'),
+    ('galvanometer_dial','galvanometer_dial.png'),('galvanometer_plate','galvanometer_plate.png'),
     ('ammeter_plate','ammeter_plate.png'),('voltmeter_plate','voltmeter_plate.png'),
     ('battery_label','battery_wrap.png'),('resistor_label','resistor_label.png'),('rheostat_label','rheostat_label.png')]:
     textured_material(key,filename)
@@ -84,6 +85,9 @@ for filename, socket in [('abs_normal.png','Normal'),('abs_roughness.png','Rough
         M['base'].node_tree.links.new(node.outputs['Color'],normal.inputs['Color'])
         M['base'].node_tree.links.new(normal.outputs['Normal'],shader.inputs[socket])
     else:M['base'].node_tree.links.new(node.outputs['Color'],shader.inputs[socket])
+
+M['led_chip']=material('LED_Emitter','64E897',roughness=.5)
+M['fan']=material('Fan_Matte','6A8B95',roughness=.7)
 
 ROOT = None
 KIND = ''
@@ -412,9 +416,9 @@ def meter(kind):
     # Classroom reading: nearly coplanar with the printed face (-.001),
     # retaining only enough clearance for the .00021 m needle radius.
     pointer=empty('NeedlePivot',(0,-.00135,METER_SCALE['pivot_y']),dial)
-    angle=math.radians(METER_SCALE['zero_degrees'])
+    angle=math.radians(90 if kind=='galvanometer' else METER_SCALE['zero_degrees'])
     line('PointerBody',(0,0,0),(.033*math.cos(angle),0,.033*math.sin(angle)),.00018,'silver',pointer)
-    line('RedTip',(.023*math.cos(angle),0,.023*math.sin(angle)),(.038*math.cos(angle),0,.038*math.sin(angle)),.00021,'pointer',pointer)
+    line('RedTip',(.023*math.cos(angle),0,.023*math.sin(angle)),(.041*math.cos(angle),0,.041*math.sin(angle)),.00021,'pointer',pointer)
     cylinder('NeedleHub',.0022,.001,(0,0,0),'brass','y',pointer)
     # Moulded prismatic mechanism window, individual ribs and mechanical zero adjuster.
     box('MechanismBacking',(.025,.0006,.014),(0,-.0022,.010),'silver',.0005,dial)
@@ -425,6 +429,61 @@ def meter(kind):
     for x in [-.037,.037]:screw('FaceScrew',(x,-.004,.012),dial,'y')
     decal('RangePlate',(.087,.032),(0,-.044,.0105),kind+'_plate')
     for key,x,mat in [('common',-.030,'dark'),('low',0,'red'),('high',.030,'red')]:terminal(key,(x,-.038,.011),mat)
+
+
+def spdt():
+    base(.100,.065,.009)
+    # The three terminals are collinear; centre C is the knife hinge.
+    for key,x,mat in [('one',-.036,'red'),('common',0,'dark'),('two',.036,'red')]:
+        box('ContactFoot',(.014,.012,.0015),(x,0,.010),'copper',.0004)
+        for dy in [-.002,.002]:box('ContactJaw',(.006,.0015,.014),(x,dy,.017),'copper',.0004)
+        terminal(key,(x,.014,.010),mat)
+        text('ContactMark',{'common':'C','one':'1','two':'2'}[key],(x,-.014,.0102),.006,'white','top')
+    pivot=empty('KnifePivot',(0,0,.023))
+    box('KnifeBlade',(.036,.0015,.007),(.018,0,0),'copper',.0004,pivot)
+    cylinder('BlackGrip',.0038,.012,(.041,0,0),'handle','x',pivot)
+    pivot.rotation_euler.y=-math.pi/2
+    cylinder('HingePin',.0025,.014,(0,0,.023),'brass','y')
+
+
+def led():
+    base(.090,.035,.009)
+    terminal('left',(-.034,0,.010),'red');terminal('right',(.034,0,.010),'dark')
+    for x in [-.0012,.0012]:line('LEDLead',(x,0,.009),(x,0,.021),.00035,'silver')
+    cylinder('LEDRim',.0032,.001,(0,0,.020),'glass')
+    cylinder('LEDLens',.0027,.004,(0,0,.022),'glass')
+    sphere('LEDDome',.0027,(0,0,.024),'glass',(1,1,1))
+    box('LEDChip',(.0017,.001,.001),(0,0,.022),'led_chip',.0001)
+    text('Anode','+',(-.021,-.006,.0096),.009,'white','top')
+    text('Cathode','−',(.021,-.006,.0096),.009,'white','top')
+
+
+def motor():
+    base(.130,.070,.009)
+    terminal('left',(-.045,-.020,.010),'red');terminal('right',(-.020,-.020,.010),'dark')
+    for x in [-.024,.024]:
+        box('BearingStand',(.005,.022,.028),(x,.005,.024),'base',.001)
+        cylinder('Bearing',.006,.007,(x,.005,.043),'brass','x')
+    cylinder('RotorAxle',.0018,.105,(.010,.005,.043),'silver','x')
+    for y,mat in [(-.011,'red'),(.021,'dark')]:
+        box('MagnetShoe',(.032,.008,.024),(0,y,.040),mat,.002)
+    rotor=empty('Rotor',(0,.005,.043))
+    box('LaminatedArmature',(.031,.010,.016),(0,0,0),'silver',.001,rotor)
+    for z in [-.007,.007]:
+        for turn in range(16):
+            x=-.014+turn*.0018
+            tube('CopperWinding',[(x,-.005,z-.002),(x,.005,z-.002),(x,.005,z+.002),(x,-.005,z+.002),(x,-.005,z-.002)],.00045,'copper',rotor)
+    for x in [-.030,.030]:cylinder('Commutator',.004,.005,(x,.005,.043),'copper','x')
+    fan=empty('FanPivot',(.056,.005,.043))
+    cylinder('FanHub',.004,.006,(0,0,0),'base','x',fan)
+    for index in range(3):
+        blade=empty('FanBlade_'+str(index),(0,0,0),fan)
+        blade.rotation_euler.x=index*math.tau/3
+        shape=box('FanBlade',(.0017,.014,.022),(.001,0,.014),'fan',.003,blade)
+        shape.rotation_euler.z=math.radians(18)
+    for x in [-.045,.042]:screw('BaseScrew',(x,.025,.010))
+    text('MotorLabel','DC MOTOR',(0,-.032,.010),.007,'white','top')
+
 
 
 SPECS = {
@@ -438,6 +497,10 @@ SPECS = {
     'rheostat':(.154,.060,.055,rheostat),
     'ammeter':(.095,.130,.098,lambda:meter('ammeter')),
     'voltmeter':(.095,.130,.098,lambda:meter('voltmeter')),
+    'galvanometer':(.098,.130,.100,lambda:meter('galvanometer')),
+    'spdt':(.100,.065,.080,spdt),
+    'led':(.090,.035,.045,led),
+    'motor':(.130,.070,.080,motor),
 }
 
 
@@ -488,7 +551,7 @@ for KIND,(width,depth,height,builder) in SPECS.items():
         export_yup=True,export_extras=True,export_texcoords=True,export_materials='EXPORT',export_animations=False)
     MANIFEST[KIND]={'footprint':[width,depth],'height':height,'terminals':TERMINALS,
         'triangles':triangles,'mesh_count':sum(o.type=='MESH' for o in objects),
-        'moving_parts':[o.name for o in objects if any(s in o.name for s in ['KnifePivot','Slider','NeedlePivot']) and o.type=='EMPTY']}
+        'moving_parts':[o.name for o in objects if any(s in o.name for s in ['KnifePivot','Slider','NeedlePivot','Rotor','FanPivot']) and o.type=='EMPTY']}
     print('MODEL',KIND,MANIFEST[KIND])
     # Arrange editable sources on a gallery grid after local-origin export.
     index=list(SPECS).index(KIND)

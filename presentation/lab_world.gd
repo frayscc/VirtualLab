@@ -82,6 +82,8 @@ func _apply_component(id: String) -> void:
 		var c: CircuitComponent = electricity.circuit.components[id]
 		if c.kind == "switch":
 			views[id].set_switch_closed(c.parameters.get("closed", false))
+		elif c.kind == "spdt":
+			views[id].set_throw(int(c.parameters.get("throw", 0)))
 		elif c.kind == "rheostat":
 			views[id].set_slider(c.value("position", 0.5))
 		elif c.kind == "lamp":
@@ -98,7 +100,11 @@ func _apply_result(result: CircuitResult) -> void:
 				views[id].set_burned(electricity.circuit.components[id].parameters.get("burned", false))
 				var value: Variant = values.get("brightness")
 				views[id].set_brightness(float(value) if value != null else 0.0)
-			&"ammeter", &"voltmeter":
+			&"led":
+				views[id].set_brightness(float(values.get("brightness", 0.0)))
+			&"motor":
+				views[id].motor_speed = float(values.angular_speed) if values.get("angular_speed") != null else 0.0
+			&"ammeter", &"voltmeter", &"galvanometer":
 				views[id].set_meter(values.get("reading"), values.get("range", 3.0))
 
 func terminal_views() -> Dictionary[String, TerminalView]:
@@ -389,7 +395,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					session.remove_equipment(session.selected_id)
 			elif key.keycode == KEY_R:
-				session.rotate_equipment(session.selected_id, PI / 12.0)
+				session.rotate_equipment(session.selected_id, PI / 4.0)
 			elif key.keycode == KEY_ESCAPE:
 				cancel_connection()
 				select_wire("")

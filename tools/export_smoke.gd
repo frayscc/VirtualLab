@@ -32,10 +32,15 @@ func _run() -> void:
 		valid = valid and not DirAccess.dir_exists_absolute(excluded)
 	for view: EquipmentView in lab.world.views.values():
 		valid = valid and view.model != null and not view.terminals.is_empty()
+	valid = valid and ResourceLoader.exists("res://assets/branding/boot.png")
+	valid = valid and lab.world.views[items.motor.id].fan != null
+	valid = valid and lab.world.views[items.galvanometer.id].meter_pivot != null
+	lab.session.select(items.ammeter.id)
+	valid = valid and not lab.measurement.visible and not lab.show_readings.button_pressed
 	var bulb: EquipmentView = lab.world.views[items.bulb.id]
 	bulb.set_burned(true)
 	valid = valid and bulb.burn_effect.audio.stream.get_length() > 0.0
-	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 10 models, seven equipment kinds, meter JSON, audio, A=", current, " V=", voltage)
+	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 14 models, eleven equipment kinds, branding, meter JSON, audio, A=", current, " V=", voltage)
 	root.remove_child(lab)
 	lab.queue_free()
 	await process_frame

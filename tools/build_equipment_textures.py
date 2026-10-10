@@ -57,6 +57,23 @@ for kind, unit, outer, inner in [
     for x,value in zip([310,1024,1730],values): label(d,(x,370),value,130,'#f4f2e9')
     plate.save(OUT/(kind+'_plate.png'),optimize=True)
 
+# Centre-zero galvanometer: 60 equal divisions, 10 microampere per division.
+spec=json.loads((ROOT/'assets/models/meter_scale.json').read_text())
+image=Image.new('RGB',(2048,2048),'#f1f3ec');d=ImageDraw.Draw(image)
+centre=(1024,(spec['face_center_y']+spec['height']/2-spec['pivot_y'])/spec['height']*2048)
+for index in range(-30,31):
+    angle=90-index*2
+    length=.0027 if index%10==0 else .0016 if index%5==0 else .0010
+    d.line((polar(.042,angle),polar(.042-length,angle)),fill='#111817',width=10 if index%10==0 else 7)
+for index in range(-30,31,10):label(d,polar(.044,90-index*2),str(index*10),68)
+label(d,(1050,1150),'G',230);label(d,(1100,1410),'µA',78)
+label(d,(275,1410),'J0409',56);label(d,(1030,1900),'VirtualLab',52)
+image.save(OUT/'galvanometer_dial.png',optimize=True)
+plate=Image.new('RGB',(2048,512),'#182568');d=ImageDraw.Draw(plate)
+d.rounded_rectangle((12,12,2036,500),32,outline='#e9edee',width=12)
+for x,value in zip([310,1024,1730],['−','G₀','G₁']):label(d,(x,370),value,130,'#f4f2e9')
+plate.save(OUT/'galvanometer_plate.png',optimize=True)
+
 image=Image.new('RGB',(2048,1024),'#263039');d=ImageDraw.Draw(image)
 # Body print is now upward-facing geometry in the model; keep the wrap plain.
 image.save(OUT/'battery_wrap.png',optimize=True)

@@ -11,6 +11,10 @@ static func definitions() -> Array[EquipmentDefinition]:
 		["rheostat", "滑动变阻器", Vector2(0.154, 0.060), 0.055, Color("a1a4a0")],
 		["ammeter", "电流表", Vector2(0.095, 0.130), 0.098, Color("46525e")],
 		["voltmeter", "电压表", Vector2(0.095, 0.130), 0.098, Color("46525e")],
+		["galvanometer", "灵敏电流计", Vector2(0.098, 0.130), 0.100, Color("46525e")],
+		["spdt", "单刀双掷开关", Vector2(0.100, 0.065), 0.080, Color("456f62")],
+		["led", "发光二极管", Vector2(0.090, 0.035), 0.045, Color("456f62")],
+		["motor", "电动机与扇叶", Vector2(0.130, 0.070), 0.080, Color("46525e")],
 	]
 	for row: Array in rows:
 		var definition: EquipmentDefinition = EquipmentDefinition.new()
@@ -32,6 +36,10 @@ const MODEL_PATHS: Dictionary[StringName, String] = {
 	&"rheostat": "res://assets/models/rheostat.glb",
 	&"ammeter": "res://assets/models/ammeter.glb",
 	&"voltmeter": "res://assets/models/voltmeter.glb",
+	&"galvanometer": "res://assets/models/galvanometer.glb",
+	&"spdt": "res://assets/models/spdt.glb",
+	&"led": "res://assets/models/led.glb",
+	&"motor": "res://assets/models/motor.glb",
 }
 
 const SUPPLY_VARIANTS: Dictionary[StringName, String] = {
@@ -51,4 +59,11 @@ static func supply_definition(count: int) -> EquipmentDefinition:
 	var definition: EquipmentDefinition = definitions()[0]
 	definition.variant = StringName(str(count))
 	definition.footprint.x = 0.090 * count
+	return definition
+
+static func resistor_definition(resistance: int) -> EquipmentDefinition:
+	if resistance not in [5, 10, 15, 20, 25, 30]:
+		return null
+	var definition: EquipmentDefinition = definitions()[3]
+	definition.variant = StringName(str(resistance))
 	return definition

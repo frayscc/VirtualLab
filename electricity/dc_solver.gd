@@ -4,7 +4,7 @@ extends RefCounted
 
 func solve(data: CircuitData) -> CircuitResult:
 	if data == null:
-		return _solve_linear(data)
+		return _solve_leds(data)
 	var validation: CircuitResult = CircuitResult.new()
 	if not _validate(data, validation):
 		return validation
@@ -13,7 +13,7 @@ func solve(data: CircuitData) -> CircuitResult:
 		if c.kind == "lamp" and c.parameters.get("temperature_dependent", false) and not c.parameters.get("burned", false):
 			thermal.append(c.id)
 	if thermal.is_empty():
-		return _solve_linear(data)
+		return _solve_leds(data)
 	# Solve on a private copy: iterations must never rewrite the user's nominal values.
 	var working: CircuitData = CircuitData.new()
 	for c: CircuitComponent in data.components.values():
@@ -21,7 +21,7 @@ func solve(data: CircuitData) -> CircuitResult:
 	working.wires = data.wires.duplicate(true)
 	var result: CircuitResult
 	for iteration: int in range(160):
-		result = _solve_linear(working)
+		result = _solve_leds(working)
 		result.revision = data.revision
 		if result.status == "error":
 			return result
@@ -47,7 +47,37 @@ func solve(data: CircuitData) -> CircuitResult:
 	result.diagnose("thermal_nonconvergence", "error")
 	return result
 
-func _solve_linear(data: CircuitData) -> CircuitResult:
+func _solve_leds(data: CircuitData) -> CircuitResult:
+	# Piecewise-linear LED active set. No artificial off-state leakage/grounding.
+	var states: Dictionary = {}
+	if data != null:
+		for c: CircuitComponent in data.components.values():
+			if c.kind == "led":
+				states[c.id] = true
+	if states.is_empty():
+		return _solve_linear(data)
+	for iteration: int in range(64):
+		var result: CircuitResult = _solve_linear(data, states)
+		if result.status == "error":
+			return result
+		var changed: bool = false
+		for id: String in states:
+			var values: Dictionary = result.component_values[id]
+			var on: bool = states[id]
+			if on and values.current != null and float(values.current) <= 1e-12:
+				on = false
+			elif not on and values.voltage != null and float(values.voltage) > data.components[id].value("forward_voltage", 2.0) + 1e-10:
+				on = true
+			changed = changed or on != states[id]
+			states[id] = on
+		if not changed:
+			return result
+	var failure: CircuitResult = CircuitResult.new()
+	failure.revision = data.revision
+	failure.diagnose("diode_nonconvergence", "error")
+	return failure
+
+func _solve_linear(data: CircuitData, diode_states: Dictionary = {}) -> CircuitResult:
 	var result: CircuitResult = CircuitResult.new()
 	if data == null:
 		result.diagnose("invalid_input", "error")
@@ -55,7 +85,7 @@ func _solve_linear(data: CircuitData) -> CircuitResult:
 	result.revision = data.revision
 	if not _validate(data, result):
 		return result
-	var graph: CircuitTopology = CircuitTopology.build(data)
+	var graph: CircuitTopology = CircuitTopology.build(data, diode_states)
 	for branch: Dictionary in graph.branches:
 		if branch["kind"] == "r" and float(branch["value"]) < 1e-9:
 			result.diagnose("invalid_input", "error", branch["owner"], "derived_resistance_outside_numeric_domain")
@@ -267,13 +297,15 @@ func _difference(a: String, b: String, state: Dictionary) -> Variant:
 
 func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dictionary, states: Dictionary, branches: Dictionary, result: CircuitResult) -> Dictionary:
 	var keys: Array = c.terminal_keys()
+	if c.kind == "spdt" and int(c.parameters.get("throw", 0)) == 2:
+		keys = ["common", "two"]
 	var input_port: String = "p"
 	var range_value: float = c.value("range", 3.0)
 	if graph.meter_inputs.has(c.id):
 		var used: Array = graph.meter_inputs[c.id]
 		input_port = "low" if used.has("low") else "high"
 		keys = [input_port, "n"]
-		range_value = c.value(input_port + "_range", 0.6 if c.kind == "ammeter" and input_port == "low" else 3.0 if c.kind == "ammeter" or input_port == "low" else 15.0)
+		range_value = c.value("range", 0.0003) if c.kind == "galvanometer" else c.value(input_port + "_range", 0.6 if c.kind == "ammeter" and input_port == "low" else 3.0 if c.kind == "ammeter" or input_port == "low" else 15.0)
 	var a: String = graph.find_node(c.terminal(keys[0]))
 	var b: String = graph.find_node(c.terminal(keys[1]))
 	var voltage: Variant = null
@@ -282,13 +314,13 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 	var current: Variant = null
 	var power: Variant = null
 	var values: Dictionary = {"voltage": voltage, "current": current, "power": power}
-	var main_id: String = c.id + "/" + (input_port if graph.meter_inputs.has(c.id) else "main")
+	var main_id: String = c.id + "/" + (input_port if graph.meter_inputs.has(c.id) and c.kind != "galvanometer" else "main")
 	if branches.has(main_id):
 		var main: Dictionary = branches[main_id]
 		current = main["current"]
 		if voltage != null and current != null:
 			power = float(voltage) * float(current)
-	elif c.kind == "voltmeter" or c.kind == "switch" or (c.kind == "lamp" and c.parameters.get("burned", false)):
+	elif c.kind in ["voltmeter", "switch", "spdt", "led"] or (c.kind == "lamp" and c.parameters.get("burned", false)):
 		current = 0.0
 		power = 0.0
 	values["current"] = current
@@ -302,8 +334,8 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 			values["power"] = null
 			if left_power != null and right_power != null:
 				values["power"] = float(left_power) + float(right_power)
-		"ammeter", "voltmeter":
-			var reading: Variant = current if c.kind == "ammeter" else voltage
+		"ammeter", "voltmeter", "galvanometer":
+			var reading: Variant = current if c.kind in ["ammeter", "galvanometer"] else voltage
 			if graph.meter_inputs.has(c.id):
 				var used: Array = graph.meter_inputs[c.id]
 				if used.has("low") and used.has("high"):
@@ -311,16 +343,41 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 					result.diagnose("meter_multiple_ranges", "warning", c.id)
 				elif not used.has("n") or used.size() != 2:
 					reading = null
+			if c.kind == "galvanometer":
+				var sum_power: Variant = 0.0
+				for branch_id: String in graph.component_branches.get(c.id, []):
+					var branch_power: Variant = branches[branch_id].get("power")
+					if branch_power == null:
+						sum_power = null
+						break
+					sum_power = float(sum_power) + float(branch_power)
+				values["power"] = sum_power
 			values["reading"] = reading
 			values["range"] = range_value
 			values["active_port"] = input_port
 			if reading == null:
 				result.diagnose("measurement_undefined", "warning", c.id)
 			else:
-				if float(reading) < -1e-10:
+				if float(reading) < -1e-10 and c.kind != "galvanometer":
 					result.diagnose("meter_reversed", "warning", c.id)
 				if absf(float(reading)) > range_value + 1e-10:
 					result.diagnose("meter_over_range", "warning", c.id)
+		"led":
+			values["brightness"] = clampf(float(current) / c.value("rated_current", 0.02), 0.0, 1.0) if current != null else 0.0
+			if current != null and float(current) > c.value("rated_current", 0.02) * 1.5:
+				result.diagnose("led_over_current", "warning", c.id)
+			if voltage != null and float(voltage) < -5.0:
+				result.diagnose("led_reverse_voltage", "warning", c.id)
+		"motor":
+			var speed: Variant = null
+			if current != null:
+				speed = 0.0 if c.parameters.get("stalled", false) else c.value("constant", 0.02) * float(current) / c.value("drag", 0.00004)
+			values["angular_speed"] = speed
+			values["back_emf"] = null
+			values["mechanical_power"] = null
+			if speed != null:
+				values["back_emf"] = c.value("constant", 0.02) * float(speed)
+				values["mechanical_power"] = c.value("drag", 0.00004) * pow(float(speed), 2.0)
 		"lamp":
 			values["burned"] = c.parameters.get("burned", false)
 			if values["burned"]:

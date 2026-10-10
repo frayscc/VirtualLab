@@ -38,7 +38,7 @@ func branch(owner: String, suffix: String, a: String, b: String, kind: String, v
 		component_branches[owner] = []
 	component_branches[owner].append(key)
 
-static func build(data: CircuitData) -> CircuitTopology:
+static func build(data: CircuitData, diode_states: Dictionary = {}) -> CircuitTopology:
 	var graph: CircuitTopology = CircuitTopology.new()
 	for terminal_id: String in data.terminals():
 		graph.add_node(terminal_id)
@@ -52,6 +52,27 @@ static func build(data: CircuitData) -> CircuitTopology:
 			"resistor", "lamp":
 				if not c.parameters.get("burned", false):
 					graph.branch(id, "main", c.terminal("a"), c.terminal("b"), "r", c.value("resistance", 10.0))
+			"spdt":
+				var selected: int = int(c.parameters.get("throw", 0))
+				if selected > 0:
+					graph.branch(id, "main", c.terminal("common"), c.terminal("one" if selected == 1 else "two"), "v", 0.0)
+			"galvanometer":
+				var coil: String = id + "::@coil"
+				graph.add_node(coil)
+				graph.branch(id, "main", coil, c.terminal("n"), "r", c.value("resistance", 100.0))
+				graph.branch(id, "low", c.terminal("low"), coil, "v", 0.0)
+				graph.branch(id, "high", c.terminal("high"), coil, "r", c.value("series_resistance", 2400.0))
+			"motor":
+				var equivalent: float = c.value("resistance", 4.0)
+				if not c.parameters.get("stalled", false):
+					equivalent += pow(c.value("constant", 0.02), 2.0) / c.value("drag", 0.00004)
+				graph.branch(id, "main", c.terminal("a"), c.terminal("b"), "r", equivalent)
+			"led":
+				if diode_states.get(id, true):
+					var junction: String = id + "::@junction"
+					graph.add_node(junction)
+					graph.branch(id, "main", c.terminal("a"), junction, "v", c.value("forward_voltage", 2.0))
+					graph.branch(id, "slope", junction, c.terminal("b"), "r", c.value("resistance", 20.0))
 			"source":
 				var p: String = c.terminal("p")
 				var internal_r: float = c.value("internal_resistance", 0.0)
@@ -80,7 +101,7 @@ static func build(data: CircuitData) -> CircuitTopology:
 				var position: float = c.value("position", 0.5)
 				graph.branch(id, "left", c.terminal("left"), wiper, "r", total * position)
 				graph.branch(id, "right", wiper, c.terminal("right"), "r", total * (1.0 - position))
-		if c.kind in ["ammeter", "voltmeter"] and c.parameters.get("three_terminal", false):
+		if c.kind == "galvanometer" or (c.kind in ["ammeter", "voltmeter"] and c.parameters.get("three_terminal", false)):
 			var used: Array[String] = []
 			for port: String in ["low", "high", "n"]:
 				for wire: Dictionary in data.wires.values():

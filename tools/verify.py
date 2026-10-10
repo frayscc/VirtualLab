@@ -64,10 +64,10 @@ def main():
     junit = ARTIFACTS / 'gut.xml'
     junit.unlink(missing_ok=True)
     run('gut', [godot, '--headless', '--path', str(ROOT), '--script',
-                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=300)
+                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=420)
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 121 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 133 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
     if len(electricity_cases) < 49 or any(int(case.get('assertions', '0')) < 1 for case in cases):
@@ -88,6 +88,9 @@ def main():
         raise RuntimeError('Steady-state electrothermal tests are missing')
     if len([case for case in cases if 'test_visual_refinements.gd' in case.get('classname', '')]) < 5:
         raise RuntimeError('Closeup geometry and live display regression tests are missing')
+    for suite in ['test_extended_devices.gd', 'test_extended_classroom.gd']:
+        if len([case for case in cases if suite in case.get('classname', '')]) < 6:
+            raise RuntimeError(f'Extended classroom suite missing: {suite}')
     print(f'PASS GUT assertions: {len(cases)} tests')
     run('electricity_examples', [godot, '--headless', '--path', str(ROOT), '--script',
                                'res://tools/electricity_examples.gd'])

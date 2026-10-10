@@ -53,6 +53,8 @@ func test_meter_mouse_wiring_pointer_range_and_reading_closeup_restore() -> void
 	var dial: Node3D = lab.world.views[meter.id].model.find_child("*__DialMount", true, false)
 	var direction: Vector3 = (lab.world.rig.camera.position - lab.world.rig.target).normalized()
 	assert_gt(direction.dot(dial.global_basis.z.normalized()), 0.999)
+	assert_false(lab.meter_measurement.text.contains("0.3000 A"))
+	lab.show_readings.button_pressed = true
 	assert_true(lab.meter_measurement.text.contains("0.3000 A"))
 	var escape: InputEventKey = InputEventKey.new()
 	escape.pressed = true
