@@ -8,7 +8,7 @@ on:
       tag:
         description: Existing tag matching the build source commit
         required: true
-        default: 'v0.3.6'
+        default: 'v0.3.7'
 permissions:
   contents: write
   actions: read
@@ -80,12 +80,12 @@ jobs:
 
           支持十一类实物参考器材、自由接线、直流计算、双量程电表及特写、指针惯性、四柱滑动变阻器、单击闸刀和烧灯声画；电源和电表默认为理想，可选内阻。
 
-          本次新增：中央零位灵敏电流计、三柱共线且公共端居中的单刀双掷开关、LED、带小扇叶电动机。六档电阻5/10/15/20/25/30 Ω，仪表计算数值默认隐藏，可勾选参考读数；指针晃动加强并精确归位。器材库分类/加大字号，支持大字号切换，旋转按钮每次45°且不显示角度数字，加入简洁操作指引及fray@SMS。启动画面替换为原创VirtualLab，EXE外壳图标仍为模板默认。LED采用分段线性教学模型；电动机采用稳态反电动势/黏性负载近似，不包含电磁或机械瞬态。
+          本次改进：保留原生高清像素，静止自动停止三维重绘，增加省电/均衡/精细画质与60/30/15 FPS活动/静止/失焦限制。导线按回路向外舒展并有限避让；单掷/双掷闸刀支持拖动和接点磁吸，保留单击。电池短路显示暖色与温升风险，严重超量程/反偏电表会损坏，新增音效、轻烟、停针/损坏标记和保留接线的一键更换。阈值是明确标注的教学近似，不预测真实温度或寿命；未排除故障会再次损坏。理想短路不伪造无限电流，灵敏电流计正常负向量程不会烧表。
 
 
-          Windows Runner 直接启动导出的 EXE（headless），另用同版本 Windows 编辑器读取 EXE 嵌入包，验证全部十四个模型、表盘 JSON、音效及 3 V / 10 Ω 回路的 0.3 A、3 V 测量。发布前核对 ZIP/EXE SHA256、包内 EXE 一致性、版本和源提交。本机 Compatibility 已实际输出 3840 × 2160 图像，三维区域为 3824 × 2046（收起面板）。
+          Windows Runner 直接启动导出的 EXE（headless），另用同版本 Windows 编辑器读取 EXE 嵌入包，验证全部十四个模型、表盘 JSON、音效及 3 V / 10 Ω 回路的 0.3 A、3 V 测量。发布前核对 ZIP/EXE SHA256、包内 EXE 一致性、版本和源提交。本机 Compatibility 已实际输出 3840 × 2160 图像，三维区域为 3824 × 2023（收起面板）。
 
-          本机可见窗口已实测鼠标滑片拖动、圆圈提示、接线和带线移动；原生触屏事件有自动化回归，但真实 Windows 触屏手感、可见界面、实际音画与核显性能仍需实机验收。验收步骤见源码 docs/EXTENDED_DEVICES.md、docs/VISUAL_THERMAL_ACCEPTANCE.md 与 docs/INTERACTION_ACCEPTANCE.md。尚无保存/加载、课堂预设或撤销，关闭程序不保留实验。此版本不代表 Phase 5 正式发布验收完成。
+          本机可见窗口已实测两种闸刀拖动/换向、风险提示、电表损坏及更换，原生4K渲染保持；原生触屏事件有自动化回归，但真实 Windows 触屏手感、可见界面、实际音画与核显性能仍需实机验收。验收步骤见源码 docs/PERFORMANCE_AND_FAULTS.md。尚无保存/加载、课堂预设或撤销，关闭程序不保留实验。此版本不代表 Phase 5 正式发布验收完成。
 
           Godot MIT 及组件、Noto Sans SC OFL 声明见 ZIP 内 licenses 目录与源码 THIRD_PARTY.md。
           NOTES

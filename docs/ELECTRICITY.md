@@ -116,3 +116,7 @@ ElectricitySession 观察 LabSession；Phase 2 当时仅电源、灯泡、开关
 额定3 V/6 Ω/1.5 W时得到0.5 A、2700 K；1.5 V时独立标量求根得到0.3306693792 A；零电压时冷阻0.6 Ω。测试同时检查KCL、功率守恒、串并联、多灯泡和用户参数不变性。
 
 钨电阻随温度上升的定性依据见 [NIST 推荐电阻率资料](https://srd.nist.gov/JPCRD/jpcrd258.pdf)。上述数值为课堂演示参数，没有使用该文献拟合真实灯泡；不包含对流、热容量、开灯冲击电流或精确寿命。右栏温度明确为估算稳态值。原超额电能烧断模型独立保留。
+
+## 2026-10-10：器材故障补充
+
+source/ammeter/voltmeter/galvanometer支持failed:bool，失效后端子不变、内部开路，表的reading=null且保留实际接线量程元数据。新增equipment_failed及meter_short_hazard诊断；理想表直接完成电源短路时只报告拓扑风险，不生成无限电流。ElectricitySession使用独立EquipmentFailure累积教学风险并提供replace_equipment，阈值、冷却、表现与限制见[PERFORMANCE_AND_FAULTS.md](PERFORMANCE_AND_FAULTS.md)。本补充替代上文“仪表仅提示、不烧表”的旧阶段说明。

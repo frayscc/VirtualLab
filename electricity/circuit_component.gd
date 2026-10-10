@@ -42,8 +42,8 @@ func validation_error() -> String:
 		if not key is String:
 			return "invalid_parameter"
 		var raw: Variant = parameters[key]
-		if key in ["closed", "burned", "three_terminal", "temperature_dependent", "stalled"]:
-			var expected_kind: bool = (key == "stalled" and kind == "motor") or (key == "closed" and kind == "switch") or (key in ["burned", "temperature_dependent"] and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
+		if key in ["closed", "burned", "three_terminal", "temperature_dependent", "stalled", "failed"]:
+			var expected_kind: bool = (key == "failed" and kind in ["source", "ammeter", "voltmeter", "galvanometer"]) or (key == "stalled" and kind == "motor") or (key == "closed" and kind == "switch") or (key in ["burned", "temperature_dependent"] and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
 			if not expected_kind or not raw is bool:
 				return "invalid_parameter"
 			continue
@@ -53,16 +53,16 @@ func validation_error() -> String:
 			return "non_finite_parameter"
 	var allowed: Array = []
 	match kind:
-		"source": allowed = ["voltage", "internal_resistance"]
+		"source": allowed = ["voltage", "internal_resistance", "failed"]
 		"resistor": allowed = ["resistance"]
 		"spdt": allowed = ["throw"]
 		"led": allowed = ["forward_voltage", "resistance", "rated_current"]
 		"motor": allowed = ["resistance", "constant", "drag", "stalled"]
-		"galvanometer": allowed = ["resistance", "series_resistance", "range"]
+		"galvanometer": allowed = ["resistance", "series_resistance", "range", "failed"]
 		"lamp": allowed = ["resistance", "rated_power", "burned", "failure_energy", "temperature_dependent"]
 		"switch": allowed = ["closed", "on_resistance"]
-		"ammeter": allowed = ["resistance", "range", "three_terminal", "low_range", "high_range"]
-		"voltmeter": allowed = ["input_resistance", "range", "three_terminal", "low_range", "high_range"]
+		"ammeter": allowed = ["resistance", "range", "three_terminal", "low_range", "high_range", "failed"]
+		"voltmeter": allowed = ["input_resistance", "range", "three_terminal", "low_range", "high_range", "failed"]
 		"rheostat": allowed = ["resistance", "position"]
 	for key: String in parameters:
 		if not allowed.has(key):

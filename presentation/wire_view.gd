@@ -34,6 +34,17 @@ func update_endpoints(a: Vector3, b: Vector3) -> void:
 	for index: int in range(SEGMENTS + 1):
 		var t: float = float(index) / SEGMENTS
 		points.append((1.0 - t) * (1.0 - t) * a + 2.0 * (1.0 - t) * t * control + t * t * b)
+	_rebuild_mesh()
+
+func set_path(path: PackedVector3Array) -> void:
+	if path == points or path.size() != SEGMENTS + 1:
+		return
+	points = path
+	from_position = points[0]
+	to_position = points[-1]
+	_rebuild_mesh()
+
+func _rebuild_mesh() -> void:
 	var vertices: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var indices: PackedInt32Array = PackedInt32Array()

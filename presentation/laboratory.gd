@@ -26,6 +26,7 @@ var slider_input: HSlider
 var replace_button: Button
 var thermal_check: CheckButton
 var thermal_state: Label
+var fault_state: Label
 var parameter_key: String = ""
 var world: LabWorld
 var viewport_container: SubViewportContainer
@@ -46,8 +47,16 @@ var focus_button: Button
 var focused_workspace: bool = false
 var text_size_choice: OptionButton
 var render_size: Label
+var rendered_revision: int = -1
+var rendered_camera: Transform3D
+var rendered_size: Vector2i
+var render_requests: int = 0
+var quiet_seconds: float = 0.0
+var previous_max_fps: int = 0
+var quality_choice: OptionButton
 
 func _ready() -> void:
+	previous_max_fps = Engine.max_fps
 	theme = load("res://assets/classroom_theme.tres")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	build_ui()
@@ -55,6 +64,7 @@ func _ready() -> void:
 	world.bind_electricity(electricity)
 	electricity.result_changed.connect(_on_result)
 	electricity.component_changed.connect(_on_component_changed)
+	electricity.hazard_changed.connect(_on_hazard_changed)
 	world.interaction_finished.connect(_on_interaction_finished)
 	world.connection_hint.connect(_on_connection_hint)
 	world.wire_selection_changed.connect(_on_wire_selection)
@@ -160,7 +170,7 @@ func build_ui() -> void:
 	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_container.custom_minimum_size = Vector2(340, 300)
 	centre.add_child(viewport_container)
-	var guide: Label = label("点接线柱接线 · 拖器材摆放 · 点闸刀切换", 16)
+	var guide: Label = label("点接线柱接线 · 拖器材摆放 · 拖闸刀开合 · 接点吸附", 16)
 	guide.name = "OperationGuide"
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	viewport_container.add_child(guide)
@@ -176,8 +186,8 @@ func build_ui() -> void:
 	subviewport.name = "LabViewport"
 	subviewport.size = Vector2i(700, 600)
 	subviewport.own_world_3d = true
-	subviewport.msaa_3d = Viewport.MSAA_8X
-	subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	subviewport.msaa_3d = Viewport.MSAA_4X
+	subviewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	viewport_container.add_child(subviewport)
 	subviewport.size_changed.connect(_update_render_size)
 	world = LabWorld.new()
@@ -212,7 +222,12 @@ func build_ui() -> void:
 	parameter_input.value_changed.connect(_change_parameter)
 	electrical_controls.add_child(parameter_input)
 	switch_button = button(electrical_controls, "闭合开关", _toggle_selected_switch, "ToggleSwitch")
-	replace_button = button(electrical_controls, "更换烧坏的灯泡", _replace_lamp, "ReplaceLamp")
+	replace_button = button(electrical_controls, "一键更换", _replace_lamp, "ReplaceLamp")
+	fault_state = label("", 16)
+	fault_state.name = "FaultState"
+	fault_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fault_state.add_theme_color_override("font_color", Color("ffb967"))
+	electrical_controls.add_child(fault_state)
 	slider_controls = VBoxContainer.new()
 	slider_controls.name = "SliderControls"
 	electrical_controls.add_child(slider_controls)
@@ -289,6 +304,14 @@ func build_ui() -> void:
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(status)
+	quality_choice = OptionButton.new()
+	quality_choice.name = "RenderQuality"
+	for caption_text: String in ["省电", "均衡", "精细"]:
+		quality_choice.add_item(caption_text)
+	quality_choice.select(1)
+	quality_choice.tooltip_text = "保留原生清晰度；省电：2×抗锯齿/无阴影，均衡：4×，精细：8×。静止时自动停止三维重绘。"
+	quality_choice.item_selected.connect(_change_quality)
+	footer.add_child(quality_choice)
 	text_size_choice = OptionButton.new()
 	text_size_choice.name = "TextSizeChoice"
 	text_size_choice.add_item("标准字号")
@@ -489,6 +512,18 @@ func _process(_delta: float) -> void:
 	world.flush_slider_change()
 	electricity.flush()
 	electricity.advance(_delta)
+	var changed: bool = rendered_revision != world.render_revision or rendered_camera != world.rig.camera.global_transform or rendered_size != subviewport.size
+	var active: bool = changed or world.has_animation()
+	quiet_seconds = 0.0 if active else quiet_seconds + _delta
+	if active or quiet_seconds < 0.15:
+		subviewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		render_requests += 1
+	rendered_revision = world.render_revision
+	rendered_camera = world.rig.camera.global_transform
+	rendered_size = subviewport.size
+	if DisplayServer.get_name() != "headless":
+		var target_fps: int = (60 if active else 30) if get_window().has_focus() else 15
+		Engine.max_fps = mini(previous_max_fps, target_fps) if previous_max_fps > 0 else target_fps
 
 func _change_wire_color(index: int) -> void:
 	world.wire_color = ["red", "black", "blue"][index]
@@ -552,7 +587,11 @@ func _refresh_electrical(id: String) -> void:
 		impedance_label.visible = not ideal
 		impedance_input.visible = not ideal
 		impedance_input.set_value_no_signal(component.value(impedance_key, 0.001) if not ideal else 0.001)
-	replace_button.visible = component.kind == "lamp" and component.parameters.get("burned", false)
+	replace_button.visible = component.parameters.get("burned", false) or component.parameters.get("failed", false)
+	var exposure: float = electricity.failure.exposure.get(id, 0.0)
+	fault_state.visible = component.parameters.get("failed", false) or exposure > 0.0
+	fault_state.text = "已损坏 · 先排除故障，再更换" if component.parameters.get("failed", false) else ("温升风险 %d%%\n教学示意，非真实温度" if component.kind == "source" else "过载风险 %d%%\n减小电流或改接合适量程") % roundi(exposure * 100.0)
+	replace_button.tooltip_text = "更换同规格器材，保留接线。请先排除短路或过载，否则仍会再次损坏。"
 	switch_button.visible = is_switch
 	switch_button.text = "断开开关" if component.parameters.get("closed", false) else "闭合开关"
 	if component.kind == "spdt":
@@ -575,6 +614,11 @@ func _refresh_electrical(id: String) -> void:
 		parameter_input.set_value_no_signal(float(component.parameters.get(key, 0.0)))
 		parameter_key = key
 	var values: Dictionary = electricity.latest.component_values.get(id, {})
+	if component.parameters.get("failed", false):
+		values = values.duplicate()
+		values["reading"] = null
+		values["current"] = 0.0
+		values["power"] = 0.0
 	thermal_state.visible = component.kind == "lamp" and component.parameters.get("temperature_dependent", false)
 	if thermal_state.visible:
 		thermal_state.text = "稳态电热近似\n当前电阻 %s Ω\n估算灯丝 %s K" % [_number(values.get("resistance")), _number(values.get("temperature_kelvin"))]
@@ -615,7 +659,7 @@ func _on_result(result: CircuitResult) -> void:
 			return
 
 func _diagnostic_text(code: String) -> String:
-	return {"led_over_current": "LED过流 · 请增加串联电阻", "led_reverse_voltage": "LED反向电压过大", "diode_nonconvergence": "LED电路未收敛", "meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
+	return {"meter_short_hazard": "电流表短接电源 · 过载风险", "equipment_failed": "器材已损坏 · 排除故障后一键更换", "led_over_current": "LED过流 · 请增加串联电阻", "led_reverse_voltage": "LED反向电压过大", "diode_nonconvergence": "LED电路未收敛", "meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
 
 func _change_reading_visibility(_enabled: bool) -> void:
 	_refresh_electrical(session.selected_id)
@@ -630,7 +674,7 @@ func _change_thermal(enabled: bool) -> void:
 	electricity.set_parameter(session.selected_id, "temperature_dependent", enabled)
 
 func _replace_lamp() -> void:
-	electricity.replace_lamp(session.selected_id)
+	electricity.replace_equipment(session.selected_id)
 
 func _enter_reading() -> void:
 	var id: String = session.selected_id
@@ -676,3 +720,18 @@ func _change_impedance(value: float) -> void:
 	var key: String = electricity.resistance_key(session.selected_id)
 	if not key.is_empty() and not ideal_check.button_pressed:
 		electricity.set_parameter(session.selected_id, key, value)
+
+func _change_quality(index: int) -> void:
+	subviewport.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][clampi(index, 0, 2)]
+	for child: Node in world.get_children():
+		if child is DirectionalLight3D:
+			(child as DirectionalLight3D).shadow_enabled = index != 0
+	world.render_revision += 1
+
+func _exit_tree() -> void:
+	if DisplayServer.get_name() != "headless":
+		Engine.max_fps = previous_max_fps
+
+func _on_hazard_changed(id: String, _level: float) -> void:
+	if id == session.selected_id:
+		_refresh_electrical(id)

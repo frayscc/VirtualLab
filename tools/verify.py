@@ -67,7 +67,7 @@ def main():
                 'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=420)
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 133 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 149 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
     if len(electricity_cases) < 49 or any(int(case.get('assertions', '0')) < 1 for case in cases):
@@ -91,6 +91,9 @@ def main():
     for suite in ['test_extended_devices.gd', 'test_extended_classroom.gd']:
         if len([case for case in cases if suite in case.get('classname', '')]) < 6:
             raise RuntimeError(f'Extended classroom suite missing: {suite}')
+    for suite, minimum in [('test_equipment_failure.gd', 8), ('test_wire_layout.gd', 2), ('test_performance_interaction.gd', 6)]:
+        if len([case for case in cases if suite in case.get('classname', '')]) < minimum:
+            raise RuntimeError(f'Performance/fault regression suite missing: {suite}')
     print(f'PASS GUT assertions: {len(cases)} tests')
     run('electricity_examples', [godot, '--headless', '--path', str(ROOT), '--script',
                                'res://tools/electricity_examples.gd'])
@@ -99,6 +102,12 @@ def main():
                        json.dumps({'audio_path': 'assets/audio/lamp_burn.wav', 'format': 'text',
                                    'expect': {'not_silent': True, 'no_clipping': True,
                                               'min_duration': 0.234, 'max_duration': 0.296}})])
+    for audio_name, duration in [('battery_fault', 0.7), ('meter_fault', 0.35)]:
+        run('audio_' + audio_name, [godot, '--headless', '--path', str(ROOT), '--script',
+            str(SKILL / 'scripts/core/dispatcher.gd'), 'inspect_audio',
+            json.dumps({'audio_path': f'assets/audio/{audio_name}.wav', 'format': 'text',
+                'expect': {'not_silent': True, 'no_clipping': True,
+                           'min_duration': duration - 0.001, 'max_duration': duration + 0.001}})])
     run('runtime', [godot, '--headless', '--debug', '--path', str(ROOT), '--quit-after', '120'])
     print('All project automated checks passed. GUI acceptance is a separate step.')
 

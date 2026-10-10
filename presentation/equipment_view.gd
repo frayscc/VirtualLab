@@ -27,6 +27,10 @@ var burn_effect: LampBurnEffect
 var rotor: Node3D
 var fan: Node3D
 var motor_speed: float = 0.0
+var failed: bool = false
+var fault_effect: LampBurnEffect
+var hazard_label: Label3D
+var heat_surfaces: Array[StandardMaterial3D] = []
 var nameplate: TextMesh
 
 func setup(item: EquipmentState) -> void:
@@ -37,6 +41,8 @@ func setup(item: EquipmentState) -> void:
 
 func _rebuild() -> void:
 	terminals.clear()
+	heat_surfaces.clear()
+	hazard_label = null
 	switch_pivot = null
 	lamp_light = null
 	lamp_surface = null
@@ -113,6 +119,14 @@ func _rebuild() -> void:
 	if item.definition.kind == &"motor":
 		rotor = model.find_child("*__Rotor", true, false) as Node3D
 		fan = model.find_child("*__FanPivot", true, false) as Node3D
+	if item.definition.kind == &"supply":
+		for node: Node in model.find_children("*__Cell_*__battery_label", "MeshInstance3D", true, false):
+			var mesh: MeshInstance3D = node as MeshInstance3D
+			var source: StandardMaterial3D = mesh.get_active_material(0) as StandardMaterial3D
+			if source != null:
+				var warm_surface: StandardMaterial3D = source.duplicate() as StandardMaterial3D
+				mesh.material_override = warm_surface
+				heat_surfaces.append(warm_surface)
 	_prepare_materials(model)
 	if item.definition.kind in [&"resistor", &"rheostat"]:
 		_build_nameplate()
@@ -181,7 +195,7 @@ func _terminal_caption(key: String) -> String:
 	return {"common": "公共端 C", "one": "接点 1", "two": "接点 2", "p": "正极 +", "n": "负极 −", "a": "A", "b": "B", "left": "A · 电阻丝左端", "right": "B · 电阻丝右端", "rail_left": "C · 滑杆左端", "rail_right": "D · 滑杆右端"}.get(key, key)
 
 func set_meter(reading: Variant, full_scale: float) -> void:
-	if meter_pivot == null:
+	if meter_pivot == null or failed:
 		return
 	var previous_target: float = meter_target
 	# A mechanical pointer remains present at rest; unknown numeric readings stay null.
@@ -242,7 +256,7 @@ func _process(delta: float) -> void:
 	advance_motor(delta)
 
 func advance_meter(delta: float) -> void:
-	if meter_pivot == null or not meter_pivot.visible or not is_finite(delta) or delta <= 0.0:
+	if failed or meter_pivot == null or not meter_pivot.visible or not is_finite(delta) or delta <= 0.0:
 		return
 	meter_elapsed += minf(delta, 3.0)
 	if meter_elapsed >= 3.0:
@@ -280,3 +294,45 @@ func set_burned(value: bool) -> void:
 		filament.visible = not value
 	if value:
 		set_brightness(0.0)
+
+func set_fault(value: bool) -> void:
+	if value == failed:
+		return
+	failed = value
+	if failed:
+		fault_effect = LampBurnEffect.new()
+		fault_effect.kind = "battery" if state.definition.kind == &"supply" else "meter"
+		add_child(fault_effect)
+		meter_velocity = 0.0
+		meter_elapsed = 3.0
+		if meter_pivot != null:
+			# Freeze visibly against the stop reached by the last true overload reading.
+			meter_pivot.rotation.z = meter_target
+	else:
+		if is_instance_valid(fault_effect):
+			fault_effect.queue_free()
+		fault_effect = null
+		meter_elapsed = 0.0
+	set_hazard(1.0 if failed else 0.0)
+
+func set_hazard(level: float) -> void:
+	if hazard_label == null:
+		hazard_label = Label3D.new()
+		hazard_label.font = load("res://assets/fonts/NotoSansSC.ttf")
+		hazard_label.font_size = 48
+		hazard_label.pixel_size = 0.00022
+		hazard_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		hazard_label.no_depth_test = true
+		add_child(hazard_label)
+		hazard_label.position.y = state.definition.height + 0.02
+	for surface: StandardMaterial3D in heat_surfaces:
+		surface.albedo_color = Color.WHITE.lerp(Color("f07549"), level * 0.7)
+		surface.emission_enabled = level > 0.0
+		surface.emission = Color("ff632c")
+		surface.emission_energy_multiplier = level * 0.25
+	hazard_label.visible = level > 0.0 or failed
+	hazard_label.modulate = Color("ff6152") if failed else Color("ffc46a")
+	hazard_label.text = "已损坏 · 请更换" if failed else ("温升风险 %d%% · 教学示意" if state.definition.kind == &"supply" else "过载风险 %d%%") % roundi(level * 100.0)
+
+func has_animation() -> bool:
+	return (meter_pivot != null and not failed and meter_elapsed < 3.0) or absf(motor_speed) > 0.0001 or (is_instance_valid(burn_effect) and not burn_effect.is_queued_for_deletion()) or (is_instance_valid(fault_effect) and not fault_effect.is_queued_for_deletion())

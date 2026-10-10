@@ -26,6 +26,10 @@ var primary_touch: bool = false
 var press_position: Vector2
 var pressed_terminal: String = ""
 var pressed_knife: String = ""
+var knife_initial: Variant
+var knife_angle: float = 0.0
+var knife_offset: Vector2
+var knife_snap: int = 0
 var pointer_moved: bool = false
 var slider_axis: Vector2
 var slider_start: float = 0.0
@@ -33,6 +37,7 @@ var queued_slider: String = ""
 var queued_fraction: float = 0.0
 var touches: Dictionary[int, Vector2] = {}
 var touch_gesture: bool = false
+var render_revision: int = 0
 var preview_wire: WireView
 
 func _ready() -> void:
@@ -76,10 +81,16 @@ func bind_electricity(value: ElectricitySession) -> void:
 	electricity.topology_changed.connect(_sync_wires)
 	electricity.component_changed.connect(_apply_component)
 	electricity.result_changed.connect(_apply_result)
+	electricity.hazard_changed.connect(_apply_hazard)
 
 func _apply_component(id: String) -> void:
+	render_revision += 1
 	if views.has(id) and electricity.circuit.components.has(id):
 		var c: CircuitComponent = electricity.circuit.components[id]
+		if c.kind == "source" or c.kind in EquipmentFailure.METERS:
+			views[id].set_fault(c.parameters.get("failed", false))
+			if c.parameters.get("failed", false) or electricity.failure.exposure.get(id, 0.0) > 0.0:
+				views[id].set_hazard(electricity.failure.exposure.get(id, 1.0 if c.parameters.get("failed", false) else 0.0))
 		if c.kind == "switch":
 			views[id].set_switch_closed(c.parameters.get("closed", false))
 		elif c.kind == "spdt":
@@ -93,6 +104,7 @@ func _apply_component(id: String) -> void:
 
 
 func _apply_result(result: CircuitResult) -> void:
+	render_revision += 1
 	for id: String in views:
 		var values: Dictionary = result.component_values.get(id, {})
 		match views[id].state.definition.kind:
@@ -122,6 +134,7 @@ func terminal_caption(id: String) -> String:
 	return "%s · %s" % [session.equipment[equipment_id].definition.display_name, terminals[id].caption]
 
 func _sync_wires() -> void:
+	render_revision += 1
 	if electricity == null:
 		return
 	for id: String in wires.keys():
@@ -146,13 +159,29 @@ func _sync_wires() -> void:
 
 func update_wire_endpoints() -> void:
 	var terminals: Dictionary[String, TerminalView] = terminal_views()
-	for view: WireView in wires.values():
+	var entries: Array[Dictionary] = []
+	var ids: Array[String] = []
+	ids.assign(wires.keys())
+	ids.sort()
+	for id: String in ids:
+		var view: WireView = wires[id]
 		if terminals.has(view.from_terminal) and terminals.has(view.to_terminal):
-			view.update_endpoints(terminals[view.from_terminal].global_position, terminals[view.to_terminal].global_position)
+			# Canonical geometry orientation makes reverse reconnection visually identical.
+			var first: String = view.from_terminal if view.from_terminal < view.to_terminal else view.to_terminal
+			var last: String = view.to_terminal if view.from_terminal < view.to_terminal else view.from_terminal
+			entries.append({"id": id, "a": terminals[first].global_position, "b": terminals[last].global_position, "from_owner": first.get_slice("::", 0), "to_owner": last.get_slice("::", 0)})
+	var paths: Dictionary[String, PackedVector3Array] = WireLayout.paths(entries)
+	for id: String in paths:
+		var path: PackedVector3Array = paths[id]
+		if wires[id].from_terminal > wires[id].to_terminal:
+			path.reverse()
+		wires[id].set_path(path)
 	if preview_wire != null:
 		_update_connection_preview()
 
+
 func select_wire(id: String) -> void:
+	render_revision += 1
 	selected_wire = id if wires.has(id) else ""
 	for key: String in wires:
 		wires[key].set_feedback(key == selected_wire, false)
@@ -161,6 +190,7 @@ func select_wire(id: String) -> void:
 	wire_selection_changed.emit(selected_wire)
 
 func cancel_connection() -> void:
+	render_revision += 1
 	pending_terminal = ""
 	hovered_terminal = ""
 	if preview_wire != null:
@@ -262,12 +292,14 @@ func build_table() -> void:
 		LabGeometry.box(self, Vector3(tabletop.x - 0.04, 0.001, 0.001), Vector3(0, 0.0006, i * 0.1), Color("557179"))
 
 func _add_view(item: EquipmentState) -> void:
+	render_revision += 1
 	var view: EquipmentView = EquipmentView.new()
 	add_child(view)
 	view.setup(item)
 	views[item.id] = view
 
 func _remove_view(id: String) -> void:
+	render_revision += 1
 	if drag_id == id:
 		drag_id = ""
 	if slider_drag == id:
@@ -278,12 +310,14 @@ func _remove_view(id: String) -> void:
 	update_wire_endpoints()
 
 func _update_view(item: EquipmentState) -> void:
+	render_revision += 1
 	views[item.id].sync_state()
 	if electricity != null:
 		_apply_component(item.id)
 	update_wire_endpoints()
 
 func _update_selection(id: String) -> void:
+	render_revision += 1
 	if not id.is_empty() and not selected_wire.is_empty():
 		select_wire("")
 	for key: String in views:
@@ -304,6 +338,7 @@ func pick_equipment(screen: Vector2) -> String:
 	return str(collider.get_meta("equipment_id", ""))
 
 func cancel_interaction(button_index: int = 0) -> void:
+	render_revision += 1
 	# The composition root forwards releases even when they occur over a side panel.
 	if button_index == 0:
 		var was_gesture: bool = touch_gesture
@@ -320,6 +355,7 @@ func cancel_interaction(button_index: int = 0) -> void:
 		panning = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	render_revision += 1
 	if session == null:
 		return
 	if reading_mode:
@@ -343,9 +379,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_LEFT:
 				if button.pressed:
 					_begin_primary(pointer, false)
-					if not pressed_knife.is_empty() and not button.double_click:
-						equipment_activated.emit(pressed_knife)
-					pressed_knife = ""
 				else:
 					_end_primary(true)
 			MOUSE_BUTTON_RIGHT:
@@ -411,7 +444,7 @@ func _knife_distance(id: String, screen: Vector2) -> float:
 	if pivot == null:
 		return 1e10
 	var a: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(0.005, 0, 0)))
-	var b: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(0.072, 0, 0)))
+	var b: Vector2 = rig.camera.unproject_position(pivot.to_global(Vector3(_knife_length(id), 0, 0)))
 	return Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen)
 
 func pick_slider(id: String, screen: Vector2, touch: bool = false) -> bool:
@@ -449,13 +482,17 @@ func _begin_primary(screen: Vector2, touch: bool) -> void:
 	pointer_moved = false
 	pressed_terminal = pick_terminal(screen, touch)
 	var body: String = pick_equipment(screen)
+	for candidate: String in views:
+		if views[candidate].switch_pivot != null and pick_knife(candidate, screen, touch):
+			body = candidate
+			break
 	if not body.is_empty() and views[body].switch_pivot != null:
 		if pick_knife(body, screen, touch) and (pressed_terminal.is_empty() or _knife_distance(body, screen) + 0.5 < _post_distance(pressed_terminal, screen)):
 			pressed_terminal = ""
 			cancel_connection()
 			select_wire("")
 			session.select(body)
-			pressed_knife = body
+			_begin_knife(body, screen)
 			return
 	if not pressed_terminal.is_empty():
 		hovered_terminal = pressed_terminal
@@ -479,7 +516,7 @@ func _begin_primary(screen: Vector2, touch: bool) -> void:
 		return
 	session.select(id)
 	if not id.is_empty() and views[id].switch_pivot != null and pick_knife(id, screen, touch):
-		pressed_knife = id
+		_begin_knife(id, screen)
 		return
 	var point: Variant = table_point(screen)
 	if not id.is_empty() and point is Vector3:
@@ -489,7 +526,9 @@ func _begin_primary(screen: Vector2, touch: bool) -> void:
 func _move_primary(screen: Vector2, relative: Vector2) -> void:
 	pointer = screen
 	pointer_moved = pointer_moved or screen.distance_to(press_position) > (10.0 if primary_touch else 4.0)
-	if not slider_drag.is_empty() and views.has(slider_drag):
+	if not pressed_knife.is_empty() and pointer_moved and views.has(pressed_knife):
+		_drag_knife(screen)
+	elif not slider_drag.is_empty() and views.has(slider_drag):
 		# Project onto a fixed screen-space axis: stable even at grazing camera angles.
 		queued_fraction = clampf(slider_start + (screen - press_position).dot(slider_axis.normalized()) / maxf(slider_axis.length(), 1.0), 0.0, 1.0)
 		queued_fraction = 0.0 if queued_fraction <= 0.015 else 1.0 if queued_fraction >= 0.985 else queued_fraction
@@ -516,6 +555,11 @@ func _end_primary(commit: bool) -> void:
 			click_terminal(pressed_terminal)
 		elif not pressed_knife.is_empty():
 			equipment_activated.emit(pressed_knife)
+	if not pressed_knife.is_empty() and pointer_moved and views.has(pressed_knife) and electricity.circuit.components.has(pressed_knife):
+		var c: CircuitComponent = electricity.circuit.components[pressed_knife]
+		if not commit:
+			electricity.set_parameter(pressed_knife, "throw" if c.kind == "spdt" else "closed", knife_initial)
+		_apply_component(pressed_knife)
 	var was_active: bool = primary_active
 	primary_active = false
 	drag_id = ""
@@ -567,3 +611,59 @@ func _touch_motion(event: InputEventScreenDrag) -> void:
 		touches[event.index] = event.position
 		if primary_active and not touch_gesture:
 			_move_primary(event.position, event.relative)
+
+func _apply_hazard(id: String, level: float) -> void:
+	if views.has(id):
+		views[id].set_hazard(level)
+		render_revision += 1
+
+func has_animation() -> bool:
+	if primary_active or orbiting or panning or touch_gesture:
+		return true
+	for view: EquipmentView in views.values():
+		if view.has_animation():
+			return true
+	return false
+
+func _knife_length(id: String) -> float:
+	return 0.047 if views[id].state.definition.kind == &"spdt" else 0.072
+
+func _begin_knife(id: String, screen: Vector2) -> void:
+	pressed_knife = id
+	var c: CircuitComponent = electricity.circuit.components[id]
+	knife_initial = c.parameters.get("throw", 0) if c.kind == "spdt" else c.parameters.get("closed", false)
+	knife_angle = views[id].switch_pivot.rotation.z
+	knife_offset = screen - _knife_screen(id, knife_angle)
+	connection_hint.emit("拖动闸刀 · 接点附近自动吸附 · 单击切换")
+
+func _knife_screen(id: String, angle: float) -> Vector2:
+	var pivot: Node3D = views[id].switch_pivot
+	var tip: Vector3 = pivot.position + Vector3(cos(angle), sin(angle), 0) * _knife_length(id)
+	return rig.camera.unproject_position((pivot.get_parent() as Node3D).to_global(tip))
+
+func _drag_knife(screen: Vector2) -> void:
+	var id: String = pressed_knife
+	var c: CircuitComponent = electricity.circuit.components[id]
+	var maximum: float = PI if c.kind == "spdt" else PI / 2.0
+	var target: Vector2 = screen - knife_offset
+	var best: float = INF
+	var angle: float = knife_angle
+	# Project the full swing arc: stable in closeup, rotated views and on touch screens.
+	for step: int in range(181):
+		var candidate: float = maximum * float(step) / 180.0
+		var score: float = _knife_screen(id, candidate).distance_squared_to(target) + absf(candidate - knife_angle) * 0.001
+		if score < best:
+			best = score
+			angle = candidate
+	knife_snap = 2 if angle <= deg_to_rad(10.0) else 1 if c.kind == "spdt" and angle >= PI - deg_to_rad(10.0) else 0
+	if knife_snap > 0:
+		angle = 0.0 if knife_snap == 2 else PI
+	knife_angle = angle
+	var key: String = "throw" if c.kind == "spdt" else "closed"
+	var value: Variant = knife_snap
+	if c.kind != "spdt":
+		value = knife_snap == 2
+	if c.parameters.get(key) != value:
+		electricity.set_parameter(id, key, value)
+	views[id].switch_pivot.rotation.z = angle
+	connection_hint.emit("接点 %s · 已吸附" % (str(knife_snap) if c.kind == "spdt" else "闭合") if knife_snap > 0 else "闸刀已断开 · 拖向接点吸附")

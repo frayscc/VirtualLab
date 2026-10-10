@@ -191,6 +191,9 @@ func test_single_click_operates_switch_and_dirty_changes_are_coalesced() -> void
 	event.double_click = false
 	event.position = lab.world.rig.camera.unproject_position(lab.world.views[knife.id].switch_pivot.to_global(Vector3(0.04, 0, 0)))
 	lab.subviewport.push_input(event)
+	assert_false(lab.electricity.circuit.components[knife.id].parameters.closed, "press waits for click or drag")
+	event.pressed = false
+	lab.subviewport.push_input(event)
 	assert_true(lab.electricity.circuit.components[knife.id].parameters.closed)
 	assert_eq(lab.world.drag_id, "")
 	lab.electricity.flush()

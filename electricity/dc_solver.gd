@@ -187,8 +187,9 @@ func _has_source_short(data: CircuitData, graph: CircuitTopology, result: Circui
 	for branch: Dictionary in graph.branches:
 		if branch["kind"] == "v" and branch["value"] != 0.0 and conductors.find_node(branch["a"]) == conductors.find_node(branch["b"]):
 			result.diagnose("source_short", "error", branch["owner"])
+			_diagnose_short_meters(data, graph, branch, result)
 	for c: CircuitComponent in data.components.values():
-		if c.kind != "source" or c.value("internal_resistance", 0.0) == 0.0:
+		if c.kind != "source" or c.parameters.get("failed", false) or c.value("internal_resistance", 0.0) == 0.0:
 			continue
 		var p: String = conductors.find_node(graph.find_node(c.terminal("p")))
 		var n: String = conductors.find_node(graph.find_node(c.terminal("n")))
@@ -306,6 +307,9 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 		input_port = "low" if used.has("low") else "high"
 		keys = [input_port, "n"]
 		range_value = c.value("range", 0.0003) if c.kind == "galvanometer" else c.value(input_port + "_range", 0.6 if c.kind == "ammeter" and input_port == "low" else 3.0 if c.kind == "ammeter" or input_port == "low" else 15.0)
+	if c.parameters.get("failed", false):
+		result.diagnose("equipment_failed", "warning", c.id)
+		return {"voltage": null, "current": 0.0, "power": 0.0, "reading": null, "failed": true, "range": range_value, "active_port": input_port}
 	var a: String = graph.find_node(c.terminal(keys[0]))
 	var b: String = graph.find_node(c.terminal(keys[1]))
 	var voltage: Variant = null
@@ -392,3 +396,18 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 			if current != null and float(current) == 0.0:
 				result.diagnose("source_no_load", "info", c.id)
 	return values
+
+func _diagnose_short_meters(data: CircuitData, graph: CircuitTopology, source: Dictionary, result: CircuitResult) -> void:
+	# A zero-ohm meter that is necessary to complete this short is exposed to a fault.
+	# This is a topology hazard, never an invented infinite current measurement.
+	for c: CircuitComponent in data.components.values():
+		if c.kind != "ammeter" or c.parameters.get("failed", false) or c.value("resistance", 0.0) != 0.0:
+			continue
+		var without_meter: CircuitTopology = CircuitTopology.new()
+		for key: String in graph.parent:
+			without_meter.add_node(graph.find_node(key))
+		for branch: Dictionary in graph.branches:
+			if branch.owner != c.id and branch.kind == "v" and branch.value == 0.0:
+				without_meter.merge(branch.a, branch.b)
+		if without_meter.find_node(source.a) != without_meter.find_node(source.b):
+			result.diagnose("meter_short_hazard", "warning", c.id)

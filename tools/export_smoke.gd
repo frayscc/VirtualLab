@@ -41,7 +41,19 @@ func _run() -> void:
 	var bulb: EquipmentView = lab.world.views[items.bulb.id]
 	bulb.set_burned(true)
 	valid = valid and bulb.burn_effect.audio.stream.get_length() > 0.0
-	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 14 models, eleven equipment kinds, branding, meter JSON, audio, A=", current, " V=", voltage)
+	valid = valid and ResourceLoader.exists("res://assets/audio/battery_fault.wav") and ResourceLoader.exists("res://assets/audio/meter_fault.wav")
+	valid = valid and lab.subviewport.msaa_3d == Viewport.MSAA_4X
+	valid = valid and not lab.world.wires.is_empty() and lab.world.wires.values()[0].points.size() == 25
+	var faults: ElectricitySession = ElectricitySession.new()
+	faults.circuit.add_component(CircuitComponent.new("battery", "source", {"voltage": 3.0}))
+	faults.connect_terminals("battery::p", "battery::n")
+	faults.flush()
+	faults.advance(4.0)
+	valid = valid and faults.circuit.components.battery.parameters.get("failed", false)
+	valid = valid and faults.latest.has_diagnostic("equipment_failed")
+	faults.replace_equipment("battery")
+	valid = valid and not faults.circuit.components.battery.parameters.get("failed", false) and faults.circuit.wires.size() == 1
+	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 14 models, eleven equipment kinds, branding, meter JSON, audio, cached-render/wire/fault/replacement, A=", current, " V=", voltage)
 	root.remove_child(lab)
 	lab.queue_free()
 	await process_frame

@@ -72,3 +72,5 @@ Windows：`py tools/verify.py --godot C:\Tools\Godot_v4.7.2-stable_win64.exe`。
 - [第三方来源与许可证](THIRD_PARTY.md)
 
 本次外观、拾取、铭牌与灯泡温变验收见 [视觉与电热改进验收](docs/VISUAL_THERMAL_ACCEPTANCE.md)。
+
+渲染省电、导线张力、闸刀磁吸及故障更换说明与人工验收见 [docs/PERFORMANCE_AND_FAULTS.md](docs/PERFORMANCE_AND_FAULTS.md)。

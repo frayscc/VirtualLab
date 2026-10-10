@@ -4,6 +4,8 @@ extends RefCounted
 signal topology_changed
 signal result_changed(result: CircuitResult)
 signal component_changed(id: String)
+signal hazard_changed(id: String, exposure: float)
+var failure: EquipmentFailure = EquipmentFailure.new()
 
 const TERMINAL_MAPS: Dictionary = {
 	"spdt": {"common": "common", "one": "one", "two": "two"},
@@ -68,6 +70,7 @@ func _remove(id: String) -> void:
 		circuit.remove_component(id)
 		_cell_counts.erase(id)
 		overload_energy.erase(id)
+		failure.reset(id)
 		nonideal_resistance.erase(id)
 		dirty = true
 		topology_changed.emit()
@@ -140,7 +143,25 @@ func advance(seconds: float) -> void:
 		overload_energy[c.id] = energy
 		if energy >= threshold:
 			set_parameter(c.id, "burned", true)
+	for c: CircuitComponent in circuit.components.values():
+		var old: float = failure.exposure.get(c.id, 0.0)
+		if failure.advance(c, latest, seconds):
+			set_parameter(c.id, "failed", true)
+		var level: float = failure.exposure.get(c.id, 0.0)
+		if int(old * 20.0) != int(level * 20.0):
+			hazard_changed.emit(c.id, level)
 	flush()
+
+func replace_equipment(id: String) -> void:
+	if not circuit.components.has(id):
+		return
+	var c: CircuitComponent = circuit.components[id]
+	if c.kind == "lamp":
+		replace_lamp(id)
+	elif c.kind == "source" or c.kind in EquipmentFailure.METERS:
+		failure.reset(id)
+		set_parameter(id, "failed", false)
+		hazard_changed.emit(id, 0.0)
 
 func replace_lamp(id: String) -> void:
 	if circuit.components.has(id) and circuit.components[id].kind == "lamp":

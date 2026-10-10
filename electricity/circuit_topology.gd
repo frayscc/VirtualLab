@@ -48,6 +48,10 @@ static func build(data: CircuitData, diode_states: Dictionary = {}) -> CircuitTo
 	ids.sort()
 	for id: String in ids:
 		var c: CircuitComponent = data.components[id]
+		if c.kind == "galvanometer" or (c.kind in ["ammeter", "voltmeter"] and c.parameters.get("three_terminal", false)):
+			graph.meter_inputs[id] = _connected_ports(c, data)
+		if c.parameters.get("failed", false):
+			continue
 		match c.kind:
 			"resistor", "lamp":
 				if not c.parameters.get("burned", false):
@@ -101,15 +105,16 @@ static func build(data: CircuitData, diode_states: Dictionary = {}) -> CircuitTo
 				var position: float = c.value("position", 0.5)
 				graph.branch(id, "left", c.terminal("left"), wiper, "r", total * position)
 				graph.branch(id, "right", wiper, c.terminal("right"), "r", total * (1.0 - position))
-		if c.kind == "galvanometer" or (c.kind in ["ammeter", "voltmeter"] and c.parameters.get("three_terminal", false)):
-			var used: Array[String] = []
-			for port: String in ["low", "high", "n"]:
-				for wire: Dictionary in data.wires.values():
-					if wire["from"] == c.terminal(port) or wire["to"] == c.terminal(port):
-						used.append(port)
-						break
-			graph.meter_inputs[id] = used
 	for item: Dictionary in graph.branches:
 		item["a"] = graph.find_node(item["a"])
 		item["b"] = graph.find_node(item["b"])
 	return graph
+
+static func _connected_ports(c: CircuitComponent, data: CircuitData) -> Array[String]:
+	var used: Array[String] = []
+	for port: String in ["low", "high", "n"]:
+		for wire: Dictionary in data.wires.values():
+			if wire["from"] == c.terminal(port) or wire["to"] == c.terminal(port):
+				used.append(port)
+				break
+	return used
