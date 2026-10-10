@@ -42,6 +42,7 @@ func test_live_nameplates_follow_edit_and_rheostat_motion() -> void:
 		lab.electricity.set_parameter(item.id, "resistance", 10000.0)
 		assert_true(view.nameplate.text.contains("10000 Ω"))
 		if kind == &"rheostat":
+			assert_eq(view.nameplate.text, "10000 Ω", "slider label contains only the resistance")
 			lab.electricity.set_parameter(item.id, "position", 1.0)
 			assert_almost_eq(view.slider.position.x, 0.045, 1e-8)
 

@@ -198,7 +198,7 @@ func set_nameplate(resistance: float) -> void:
 		while value.ends_with("0"):
 			value = value.left(-1)
 		value = value.trim_suffix(".")
-		nameplate.text = ("滑动变阻器\n" if state.definition.kind == &"rheostat" else "定值电阻  ") + value + " Ω"
+		nameplate.text = ("" if state.definition.kind == &"rheostat" else "定值电阻  ") + value + " Ω"
 
 func _process(delta: float) -> void:
 	advance_meter(delta)

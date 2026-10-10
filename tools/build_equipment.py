@@ -409,7 +409,9 @@ def meter(kind):
     decal('CoverGlass',(.089,.080),(0,-.0048,.0395),'cover','front',cover)
     for x in [-.045,.045]:
         for z in [.002,.076]:box('CoverClip',(.0018,.002,.004),(x,-.004,z),'cover',.0004,cover)
-    pointer=empty('NeedlePivot',(0,-.004,METER_SCALE['pivot_y']),dial)
+    # Classroom reading: nearly coplanar with the printed face (-.001),
+    # retaining only enough clearance for the .00021 m needle radius.
+    pointer=empty('NeedlePivot',(0,-.00135,METER_SCALE['pivot_y']),dial)
     angle=math.radians(METER_SCALE['zero_degrees'])
     line('PointerBody',(0,0,0),(.033*math.cos(angle),0,.033*math.sin(angle)),.00018,'silver',pointer)
     line('RedTip',(.023*math.cos(angle),0,.023*math.sin(angle)),(.038*math.cos(angle),0,.038*math.sin(angle)),.00021,'pointer',pointer)

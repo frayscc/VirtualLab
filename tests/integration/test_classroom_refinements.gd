@@ -37,6 +37,7 @@ func test_dial_has_ten_intervals_per_label_and_physical_pointer_alignment() -> v
 			var needle: Vector3 = view.meter_pivot.basis * Vector3(cos(deg_to_rad(112.0)), sin(deg_to_rad(112.0)), 0)
 			assert_almost_eq(rad_to_deg(atan2(needle.y, needle.x)), 112.0 - 24.0 * float(i), 0.001)
 		assert_almost_eq(view.meter_pivot.position.y, 0.015, 1e-7, "asset pivot matches printed physical centre")
+		assert_almost_eq(view.meter_pivot.position.z, 0.00135, 1e-7, "needle sits 0.35 mm above the printed face to limit parallax")
 
 func test_pointer_inertia_overshoots_settles_and_is_frame_rate_independent() -> void:
 	var meter: EquipmentState = _add(&"ammeter")
