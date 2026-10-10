@@ -57,6 +57,12 @@ func _run() -> void:
 	if review_view in ["ammeter", "voltmeter", "calibration"]:
 		lab.session.select(ammeter.id if review_view == "ammeter" else voltmeter.id)
 		lab.find_child("ReadMeter", true, false).pressed.emit()
+	elif review_view in ["rheostat", "resistor", "supply", "lamp"]:
+		var item: EquipmentState = {"rheostat": rheostat, "resistor": resistor, "supply": source, "lamp": lamp}[review_view]
+		lab.session.select(item.id)
+		if review_view in ["rheostat", "resistor"]:
+			lab.electricity.set_parameter(item.id, "resistance", 47.5)
+		lab._inspect_selected()
 	elif review_view in ["burned", "burn-smoke"]:
 		lab._inspect_selected()
 		lab.electricity.set_parameter(source.id, "voltage", 24.0)

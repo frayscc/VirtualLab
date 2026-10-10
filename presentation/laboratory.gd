@@ -22,6 +22,8 @@ var impedance_label: Label
 var impedance_input: SpinBox
 var slider_input: HSlider
 var replace_button: Button
+var thermal_check: CheckButton
+var thermal_state: Label
 var parameter_key: String = ""
 var world: LabWorld
 var viewport_container: SubViewportContainer
@@ -145,7 +147,7 @@ func build_ui() -> void:
 	subviewport.name = "LabViewport"
 	subviewport.size = Vector2i(700, 600)
 	subviewport.own_world_3d = true
-	subviewport.msaa_3d = Viewport.MSAA_4X
+	subviewport.msaa_3d = Viewport.MSAA_8X
 	subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport_container.add_child(subviewport)
 	subviewport.size_changed.connect(_update_render_size)
@@ -220,6 +222,15 @@ func build_ui() -> void:
 	meter_measurement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	electrical_controls.add_child(meter_measurement)
 	read_button = button(electrical_controls, "表盘读数特写", _enter_reading, "ReadMeter")
+	thermal_check = CheckButton.new()
+	thermal_check.name = "TemperatureDependent"
+	thermal_check.text = "电阻随温度变化"
+	thermal_check.custom_minimum_size.y = 44
+	thermal_check.focus_mode = Control.FOCUS_NONE
+	thermal_check.toggled.connect(_change_thermal)
+	electrical_controls.add_child(thermal_check)
+	thermal_state = label("", 13)
+	electrical_controls.add_child(thermal_state)
 	return_reading = button(electrical_controls, "返回实验台 [Esc]", _exit_reading, "ReturnReading")
 	return_reading.visible = false
 	wire_delete = button(inspector, "删除选中导线", _delete_wire, "DeleteWire")
@@ -445,6 +456,9 @@ func _refresh_electrical(id: String) -> void:
 	var component: CircuitComponent = electricity.circuit.components[id]
 	var is_switch: bool = component.kind == "switch"
 	var is_meter: bool = component.kind in ["ammeter", "voltmeter"]
+	thermal_check.visible = component.kind == "lamp"
+	thermal_check.set_pressed_no_signal(component.parameters.get("temperature_dependent", false))
+	thermal_check.tooltip_text = "稳态电热近似；电阻值为额定热态电阻。取消后使用恒定电阻。"
 	read_button.visible = is_meter and reading_id.is_empty()
 	return_reading.visible = is_meter and not reading_id.is_empty()
 	meter_measurement.visible = is_meter
@@ -472,10 +486,15 @@ func _refresh_electrical(id: String) -> void:
 		parameter_input.min_value = 0.1 if component.kind == "lamp" else 0.0
 		parameter_input.max_value = 24.0 if component.kind == "source" else 10000.0
 		parameter_label.text = ("电动势 / V" if component.value("internal_resistance", 0.0) > 0.0 else "电压 / V") if component.kind == "source" else "仿真电阻 / Ω"
+		if component.kind == "lamp" and component.parameters.get("temperature_dependent", false):
+			parameter_label.text = "额定热态电阻 / Ω"
 		var key: String = "voltage" if component.kind == "source" else "resistance"
 		parameter_input.set_value_no_signal(float(component.parameters.get(key, 0.0)))
 		parameter_key = key
 	var values: Dictionary = electricity.latest.component_values.get(id, {})
+	thermal_state.visible = component.kind == "lamp" and component.parameters.get("temperature_dependent", false)
+	if thermal_state.visible:
+		thermal_state.text = "稳态电热近似\n当前电阻 %s Ω\n估算灯丝 %s K" % [_number(values.get("resistance")), _number(values.get("temperature_kelvin"))]
 	if is_meter:
 		var unit: String = "A" if component.kind == "ammeter" else "V"
 		meter_measurement.text = "%s %s\n量程 %s %s" % [_number(values.get("reading")), unit, _number(values.get("range")), unit]
@@ -508,6 +527,9 @@ func _diagnostic_text(code: String) -> String:
 
 func _change_slider(value: float) -> void:
 	electricity.set_parameter(session.selected_id, "position", value)
+
+func _change_thermal(enabled: bool) -> void:
+	electricity.set_parameter(session.selected_id, "temperature_dependent", enabled)
 
 func _replace_lamp() -> void:
 	electricity.replace_lamp(session.selected_id)

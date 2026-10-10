@@ -23,6 +23,7 @@ var burned: bool = false
 var meter_target: float = 0.0
 var meter_velocity: float = 0.0
 var burn_effect: LampBurnEffect
+var nameplate: TextMesh
 
 func setup(item: EquipmentState) -> void:
 	state = item
@@ -39,6 +40,7 @@ func _rebuild() -> void:
 	meter_pivot = null
 	slider = null
 	filament = null
+	nameplate = null
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -78,19 +80,20 @@ func _rebuild() -> void:
 			slider_origin = slider.position
 	if item.definition.kind == &"bulb":
 		filament = model.find_child("*__Tungsten_Filament", true, false) as Node3D
-		var sphere: SphereMesh = SphereMesh.new()
-		sphere.radius = 0.0045
-		sphere.height = 0.009
 		lamp_surface = LabGeometry.material(Color("40271a"))
 		lamp_surface.emission_enabled = true
 		lamp_surface.emission = Color("ffbf54")
-		lamp_glow = LabGeometry.part(self, sphere, Vector3(0, 0.042, 0), lamp_surface)
+		if filament is MeshInstance3D:
+			(filament as MeshInstance3D).material_override = lamp_surface
 		lamp_light = OmniLight3D.new()
 		lamp_light.position = Vector3(0, 0.043, 0)
 		lamp_light.light_color = Color("ffd28a")
 		lamp_light.omni_range = 0.12
 		add_child(lamp_light)
 		set_brightness(brightness)
+	_prepare_materials(model)
+	if item.definition.kind in [&"resistor", &"rheostat"]:
+		_build_nameplate()
 
 func _build_terminals() -> void:
 	var mapping: Dictionary = ElectricitySession.terminal_map(state.definition.kind)
@@ -116,7 +119,6 @@ func set_brightness(value: float) -> void:
 		return
 	lamp_surface.albedo_color = Color("ffcf7e") if brightness > 0.0 else Color("40271a")
 	lamp_surface.emission_energy_multiplier = brightness * 5.0
-	lamp_glow.visible = brightness > 0.001
 	lamp_light.light_energy = brightness * 0.4
 	lamp_light.visible = brightness > 0.001
 
@@ -147,11 +149,56 @@ func _terminal_caption(key: String) -> String:
 func set_meter(reading: Variant, full_scale: float) -> void:
 	if meter_pivot == null:
 		return
-	meter_pivot.visible = reading != null
+	# A mechanical pointer remains present at rest; unknown numeric readings stay null.
+	meter_pivot.visible = true
 	if reading != null and full_scale > 0.0:
 		meter_target = MeterScale.rotation_for(float(reading), full_scale)
 	else:
-		meter_velocity = 0.0
+		meter_target = MeterScale.rotation_for(0.0, 1.0)
+
+func _prepare_materials(root: Node3D) -> void:
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		for index: int in range(mesh.mesh.get_surface_count()):
+			var source: Material = mesh.get_active_material(index)
+			if source is StandardMaterial3D:
+				(source as StandardMaterial3D).texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+func _build_nameplate() -> void:
+	var rheostat: bool = state.definition.kind == &"rheostat"
+	var baked: Node3D = model.find_child("*__" + ("rheostat_label" if rheostat else "resistor_label"), true, false) as Node3D
+	if baked != null:
+		baked.visible = false
+	var mount: Node3D = slider if rheostat else self
+	var plate: MeshInstance3D = MeshInstance3D.new()
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(0.019, 0.013) if rheostat else Vector2(0.055, 0.008)
+	plate.mesh = quad
+	plate.material_override = LabGeometry.material(Color("efeee3"))
+	mount.add_child(plate)
+	plate.position = Vector3(0, 0.0069, 0) if rheostat else Vector3(0, 0.015, 0.0181)
+	plate.rotation.x = -PI / 2.0 if rheostat else 0.0
+	nameplate = TextMesh.new()
+	nameplate.font = load("res://assets/fonts/NotoSansSC.ttf")
+	nameplate.font_size = 48
+	nameplate.pixel_size = 0.000045
+	nameplate.depth = 0.0
+	nameplate.curve_step = 0.2
+	var print_mesh: MeshInstance3D = MeshInstance3D.new()
+	print_mesh.name = "LiveNameplate"
+	print_mesh.mesh = nameplate
+	print_mesh.material_override = LabGeometry.material(Color("202525"))
+	plate.add_child(print_mesh)
+	print_mesh.position.z = 0.00008
+	set_nameplate(20.0 if rheostat else 10.0)
+
+func set_nameplate(resistance: float) -> void:
+	if nameplate != null:
+		var value: String = "%.3f" % resistance
+		while value.ends_with("0"):
+			value = value.left(-1)
+		value = value.trim_suffix(".")
+		nameplate.text = ("滑动变阻器\n" if state.definition.kind == &"rheostat" else "定值电阻  ") + value + " Ω"
 
 func _process(delta: float) -> void:
 	advance_meter(delta)

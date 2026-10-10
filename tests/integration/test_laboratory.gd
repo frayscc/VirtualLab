@@ -163,4 +163,4 @@ func test_4k_layout_preserves_native_3d_pixels_and_large_workspace() -> void:
 	assert_gt(large_lab.subviewport.size.x, 3500)
 	assert_gt(large_lab.subviewport.size.y, 2000)
 	assert_false(large_lab.inspector_panel.visible)
-	assert_eq(large_lab.subviewport.msaa_3d, Viewport.MSAA_4X)
+	assert_eq(large_lab.subviewport.msaa_3d, Viewport.MSAA_8X)

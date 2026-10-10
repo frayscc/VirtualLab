@@ -13,6 +13,8 @@ func _add(kind: StringName, position: Vector3) -> EquipmentState:
 		if definition.kind == kind:
 			var item: EquipmentState = lab.session.add_equipment(definition)
 			lab.session.move_equipment(item.id, position)
+			if kind == &"bulb":
+				lab.electricity.set_parameter(item.id, "temperature_dependent", false)
 			return item
 	return null
 

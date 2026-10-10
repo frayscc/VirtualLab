@@ -58,9 +58,7 @@ for kind, unit, outer, inner in [
     plate.save(OUT/(kind+'_plate.png'),optimize=True)
 
 image=Image.new('RGB',(2048,1024),'#263039');d=ImageDraw.Draw(image)
-for x in [512,1536]:
-    label(d,(x,430),'1.5 V',135,'#efeee7')
-    label(d,(x,615),'R20 · D',85,'#efeee7')
+# Body print is now upward-facing geometry in the model; keep the wrap plain.
 image.save(OUT/'battery_wrap.png',optimize=True)
 for name,value in [('resistor_label','定值电阻   10Ω   1A'),('rheostat_label','滑动变阻器\n20Ω   2A')]:
     image=Image.new('RGB',(2048,768),'#efeee3');d=ImageDraw.Draw(image)
@@ -77,7 +75,7 @@ np=normal.load();rp=rough.load()
 for y in range(size):
     for x in range(size):
         np[x,y]=(128+rng.randrange(-5,6),128+rng.randrange(-5,6),254)
-        r=100+rng.randrange(-10,11);rp[x,y]=(r,r,r)
+        r=190+rng.randrange(-12,13);rp[x,y]=(r,r,r)
 normal.save(OUT/'abs_normal.png',optimize=True)
 rough.save(OUT/'abs_roughness.png',optimize=True)
 print('Generated original 2K dial, plate and label textures; 1K ABS PBR maps:',OUT)

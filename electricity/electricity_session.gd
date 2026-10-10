@@ -44,7 +44,7 @@ func _add(item: EquipmentState) -> void:
 			parameters = {"voltage": 1.5 * count}
 		"bulb":
 			kind = "lamp"
-			parameters = {"resistance": 6.0, "rated_power": 1.5, "failure_energy": 3.0, "burned": false}
+			parameters = {"resistance": 6.0, "rated_power": 1.5, "failure_energy": 3.0, "burned": false, "temperature_dependent": true}
 		"switch": parameters = {"closed": false}
 		"resistor": parameters = {"resistance": 10.0}
 		"ammeter": parameters = {"three_terminal": true, "low_range": 0.6, "high_range": 3.0}
@@ -112,7 +112,7 @@ func flush() -> void:
 
 func advance(seconds: float) -> void:
 	# Explicit classroom failure approximation: integrate excess electrical energy.
-	# No claimed filament thermal model; result-derived power remains in Electricity.
+	# Separate from steady-state temperature: this does not model thermal transients or lifetime.
 	if not is_finite(seconds) or seconds <= 0.0:
 		return
 	for c: CircuitComponent in circuit.components.values():

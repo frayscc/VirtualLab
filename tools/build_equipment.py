@@ -37,12 +37,12 @@ def material(name, color, metal=0, roughness=0.45, alpha=1):
     return m
 
 M = {
-    'base': material('Moulded_Black_ABS', '181C20', roughness=.38),
+    'base': material('Moulded_Black_ABS', '181C20', roughness=.76),
     'dark': material('Dark_Rubber', '2A3036', roughness=.75),
-    'silver': material('Brushed_Metal', 'C3C8CC', .85, .25),
-    'red': material('Red_BindingPost', 'BF151B', roughness=.27),
+    'silver': material('Brushed_Metal', 'C3C8CC', .85, .42),
+    'red': material('Red_BindingPost', 'BF151B', roughness=.64),
     'gold': material('Gold_BatteryWrap', 'DF9E26', .65, .28),
-    'copper': material('Copper_Winding', 'AD681F', .68, .32),
+    'copper': material('Copper_Winding', 'AD681F', .68, .44),
     'enamel': material('Brown_EnamelWire', '303439', .3, .4),
     'bare_wire': material('Scraped_ResistanceWire', 'C5BBB0', .8, .26),
     'coil_core': material('Brown_ResistanceCore', '815024', .15, .65),
@@ -51,10 +51,10 @@ M = {
     'white': material('WarmWhite_Dial', 'F8F6ED', roughness=.8),
     'green': material('Green_TerminalPanel', '4FA76C', roughness=.55),
     'black': material('Black_Print', '151B20', roughness=.75),
-    'handle': material('Black_InsulatedGrip', '151A1D', roughness=.35),
+    'handle': material('Black_InsulatedGrip', '151A1D', roughness=.72),
     'glass': material('Clear_BulbGlass', 'E4EEEC', roughness=.055, alpha=.095),
     'cover': material('Clear_Polycarbonate', 'EDF2F2', roughness=.08, alpha=.045),
-    'brass': material('Brass_Contact', 'C49A43', .85, .23),
+    'brass': material('Brass_Contact', 'C49A43', .85, .42),
     'green_core': material('Green_CeramicResistor', '8C9A5B', roughness=.58),
     'pointer': material('Red_PointerTip', 'D1281F', roughness=.5),
     'tungsten': material('Tungsten_Filament', '6E5947', .6, .5),
@@ -274,6 +274,10 @@ def supply(count=2):
         for offset in [-.030,.030]:cylinder('CellRim',.0168,.001,(offset,0,.024),'silver','x',cell)
         cylinder('NegativeEnd',.0155,.0006,(-.0307,0,.024),'silver','x',cell)
         cylinder('PositiveButton',.0055,.002,(.031,0,.024),'silver','x',cell)
+        # Upward-facing, minimal markings stay legible from the classroom camera.
+        text('CellVoltage','1.5 V',(0,0,.0408),.007,'white',plane='top',parent=cell)
+        for offset,mark in [(-.024,'−'),(.024,'+')]:
+            text('CellPolarity',mark,(offset,0,.0408),.009,'white',plane='top',parent=cell)
         # Intermediate holder posts are retained visually; outer ends expose two stable terminals.
         if index:
             cap=empty('IntermediateNegative_'+str(index),(x-.036,-.020,.019))
@@ -285,6 +289,10 @@ def supply(count=2):
     end=(count-1)*.045+.036
     terminal('negative',(-end,-.020,.019),'dark')
     terminal('positive',(end,-.020,.019))
+    for offset,mark in [(-end,'−'),(end,'+')]:
+        # On the front wall, clear of the cylindrical cell and terminal cap.
+        inward=offset-math.copysign(.011,offset)
+        text('SupplyPolarity',mark,(inward,-.024,.012),.012,'white',plane='front')
 
 
 def bulb():

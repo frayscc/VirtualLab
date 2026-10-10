@@ -40,8 +40,8 @@ func validation_error() -> String:
 		if not key is String:
 			return "invalid_parameter"
 		var raw: Variant = parameters[key]
-		if key in ["closed", "burned", "three_terminal"]:
-			var expected_kind: bool = (key == "closed" and kind == "switch") or (key == "burned" and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
+		if key in ["closed", "burned", "three_terminal", "temperature_dependent"]:
+			var expected_kind: bool = (key == "closed" and kind == "switch") or (key in ["burned", "temperature_dependent"] and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
 			if not expected_kind or not raw is bool:
 				return "invalid_parameter"
 			continue
@@ -53,7 +53,7 @@ func validation_error() -> String:
 	match kind:
 		"source": allowed = ["voltage", "internal_resistance"]
 		"resistor": allowed = ["resistance"]
-		"lamp": allowed = ["resistance", "rated_power", "burned", "failure_energy"]
+		"lamp": allowed = ["resistance", "rated_power", "burned", "failure_energy", "temperature_dependent"]
 		"switch": allowed = ["closed", "on_resistance"]
 		"ammeter": allowed = ["resistance", "range", "three_terminal", "low_range", "high_range"]
 		"voltmeter": allowed = ["input_resistance", "range", "three_terminal", "low_range", "high_range"]

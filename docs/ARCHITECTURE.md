@@ -67,3 +67,5 @@ Core 不增加电学开关/烧坏概念。Presentation 投影识别闸刀/手柄
 `assets/models/meter_scale.json` 定义表盘尺寸、印刷中心/指针轴心、零角和扫角，Blender、Pillow 和 MeterScale 共用。纹理按物理圆投影到长方形面板，避免椭圆拉伸；每档正向30格。指针目标值消费 reading/range，EquipmentView 用精确阻尼振子步进更新显示，不改变求解结果。LampBurnEffect 仅在未烧断→烧断边沿创建，短时播放本地声音及几何反馈，重复求解不重复播放，结束或换灯销毁。
 
 非理想开关仍写入已支持的电气电阻参数；0表示理想A/电源，V的0表示无限输入电阻。ElectricitySession 记忆切回前的正电阻，删除实例同时清除。滑片拾取与拖动使用滑片顶部同一高度平面，并在UI边界吸附0/1，不给物理模型添加假小电阻。
+
+DCSolver 可在场景外调用 LampThermal 做有界稳态电热迭代；迭代私有副本，原额定参数与 revision 不变。Presentation 只消费功率、电阻、估算温度，灯丝材质发光，不生成包围灯丝的黄色球体。电阻铭牌由运行时 TextMesh 显示当前名义参数，变阻器铭牌跟随滑片。

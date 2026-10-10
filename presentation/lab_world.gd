@@ -86,6 +86,8 @@ func _apply_component(id: String) -> void:
 			views[id].set_slider(c.value("position", 0.5))
 		elif c.kind == "lamp":
 			views[id].set_burned(c.parameters.get("burned", false))
+		if c.kind in ["resistor", "rheostat"]:
+			views[id].set_nameplate(c.value("resistance", 10.0))
 
 
 func _apply_result(result: CircuitResult) -> void:
@@ -407,7 +409,30 @@ func _knife_distance(id: String, screen: Vector2) -> float:
 	return Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen)
 
 func pick_slider(id: String, screen: Vector2, touch: bool = false) -> bool:
-	return views[id].slider != null and rig.camera.unproject_position(views[id].slider.to_global(Vector3(0, 0.007, 0))).distance_to(screen) < (36.0 if touch else 28.0)
+	var handle: Node3D = views[id].slider
+	if handle == null:
+		return false
+	# The entire moving assembly is a target, including the exposed metal wiper.
+	# Fixed pixel padding supplements geometry instead of replacing it at close range.
+	if rig.camera.unproject_position(handle.to_global(Vector3(0, 0.007, 0))).distance_to(screen) < (36.0 if touch else 28.0):
+		return true
+	for node: Node in handle.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var bounds: AABB = mesh.get_aabb()
+		var points: PackedVector2Array = []
+		for index: int in range(8):
+			var world: Vector3 = mesh.to_global(bounds.get_endpoint(index))
+			if not rig.camera.is_position_behind(world):
+				points.append(rig.camera.unproject_position(world))
+		if points.size() < 3:
+			continue
+		var polygon: PackedVector2Array = Geometry2D.convex_hull(points)
+		if Geometry2D.is_point_in_polygon(screen, polygon):
+			return true
+		for index: int in range(polygon.size() - 1):
+			if Geometry2D.get_closest_point_to_segment(screen, polygon[index], polygon[index + 1]).distance_to(screen) <= (12.0 if touch else 6.0):
+				return true
+	return false
 
 func _begin_primary(screen: Vector2, touch: bool) -> void:
 	_end_primary(false)

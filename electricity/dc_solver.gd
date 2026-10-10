@@ -3,6 +3,51 @@ extends RefCounted
 ## MNA per conductive island, no rendering, scene-tree, or artificial grounding resistors.
 
 func solve(data: CircuitData) -> CircuitResult:
+	if data == null:
+		return _solve_linear(data)
+	var validation: CircuitResult = CircuitResult.new()
+	if not _validate(data, validation):
+		return validation
+	var thermal: Array[String] = []
+	for c: CircuitComponent in data.components.values():
+		if c.kind == "lamp" and c.parameters.get("temperature_dependent", false) and not c.parameters.get("burned", false):
+			thermal.append(c.id)
+	if thermal.is_empty():
+		return _solve_linear(data)
+	# Solve on a private copy: iterations must never rewrite the user's nominal values.
+	var working: CircuitData = CircuitData.new()
+	for c: CircuitComponent in data.components.values():
+		working.add_component(CircuitComponent.new(c.id, c.kind, c.parameters))
+	working.wires = data.wires.duplicate(true)
+	var result: CircuitResult
+	for iteration: int in range(160):
+		result = _solve_linear(working)
+		result.revision = data.revision
+		if result.status == "error":
+			return result
+		var converged: bool = true
+		for id: String in thermal:
+			var power: Variant = result.component_values[id].get("power")
+			if power == null:
+				continue
+			var target: float = LampThermal.resistance(data.components[id], float(power))
+			if not is_finite(target) or target < 1e-9 or target > 1e12:
+				result.diagnose("invalid_input", "error", id, "thermal_resistance_outside_numeric_domain")
+				return result
+			var current: float = working.components[id].value("resistance", 6.0)
+			result.component_values[id]["temperature_kelvin"] = LampThermal.temperature(float(power), data.components[id].value("rated_power", 1.5))
+			result.component_values[id]["resistance"] = current
+			if absf(target - current) > maxf(target, current) * 1e-9:
+				converged = false
+				working.components[id].parameters["resistance"] = lerpf(current, target, 0.4)
+		if converged:
+			return result
+	result = CircuitResult.new()
+	result.revision = data.revision
+	result.diagnose("thermal_nonconvergence", "error")
+	return result
+
+func _solve_linear(data: CircuitData) -> CircuitResult:
 	var result: CircuitResult = CircuitResult.new()
 	if data == null:
 		result.diagnose("invalid_input", "error")

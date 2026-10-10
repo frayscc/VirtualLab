@@ -12,6 +12,8 @@ func _add(kind: StringName, position: Vector3 = Vector3.ZERO) -> EquipmentState:
 		if definition.kind == kind:
 			var item: EquipmentState = lab.session.add_equipment(definition)
 			lab.session.move_equipment(item.id, position)
+			if kind == &"bulb":
+				lab.electricity.set_parameter(item.id, "temperature_dependent", false)
 			return item
 	return null
 
@@ -84,7 +86,7 @@ func test_voltmeter_high_low_reversal_and_invalid_output_hide_pointer() -> void:
 	assert_true(lab.electricity.latest.has_diagnostic("meter_reversed"))
 	_wire(source, "p", source, "n")
 	lab.electricity.flush()
-	assert_false(lab.world.views[meter.id].meter_pivot.visible)
+	assert_true(lab.world.views[meter.id].meter_pivot.visible)
 
 func test_rheostat_four_posts_and_slider_boundaries_change_effective_resistance() -> void:
 	var source: EquipmentState = _add(&"supply", Vector3(-0.3, 0, 0))

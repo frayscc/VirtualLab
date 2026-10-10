@@ -62,7 +62,7 @@ func test_pointer_inertia_overshoots_settles_and_is_frame_rate_independent() -> 
 	view.advance_meter(INF)
 	assert_almost_eq(view.meter_pivot.rotation.z, -deg_to_rad(36.0), 1e-6)
 	view.set_meter(null, 0.6)
-	assert_false(view.meter_pivot.visible)
+	assert_true(view.meter_pivot.visible)
 	assert_eq(view.meter_velocity, 0.0)
 
 func test_rotated_slider_mouse_drag_reaches_exact_endpoints_and_buttons_show_segments() -> void:

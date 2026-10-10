@@ -17,8 +17,8 @@
         0.02
       ]
     },
-    "triangles": 12068,
-    "mesh_count": 22,
+    "triangles": 12202,
+    "mesh_count": 25,
     "moving_parts": []
   },
   "supply_1": {
@@ -39,8 +39,8 @@
         0.02
       ]
     },
-    "triangles": 7036,
-    "mesh_count": 13,
+    "triangles": 7109,
+    "mesh_count": 15,
     "moving_parts": []
   },
   "supply_3": {
@@ -61,8 +61,8 @@
         0.02
       ]
     },
-    "triangles": 17100,
-    "mesh_count": 30,
+    "triangles": 17295,
+    "mesh_count": 34,
     "moving_parts": []
   },
   "supply_4": {
@@ -83,8 +83,8 @@
         0.02
       ]
     },
-    "triangles": 22132,
-    "mesh_count": 38,
+    "triangles": 22388,
+    "mesh_count": 43,
     "moving_parts": []
   },
   "bulb": {
