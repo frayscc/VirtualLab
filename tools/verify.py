@@ -17,8 +17,16 @@ ANSI = re.compile(r'\x1b\[[0-9;]*m')
 DIAGNOSTIC = re.compile(r'^(?:SCRIPT ERROR:|ERROR:|WARNING:|Parse Error:)', re.M)
 
 
-def run(name, command, json_result=False):
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
+def run(name, command, json_result=False, timeout=120):
+    try:
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        # Preserve partial engine/test progress when a slow CI runner reaches its budget.
+        def decode(value):
+            return value.decode('utf-8', errors='replace') if isinstance(value, bytes) else (value or '')
+        log = ANSI.sub('', decode(error.stdout) + '\n' + decode(error.stderr))
+        (ARTIFACTS / (name + '.log')).write_text(log, encoding='utf-8')
+        raise RuntimeError(f'{name} exceeded {timeout}s; see artifacts/{name}.log') from error
     log = ANSI.sub('', result.stdout + '\n' + result.stderr)
     (ARTIFACTS / (name + '.log')).write_text(log, encoding='utf-8')
     if result.returncode or DIAGNOSTIC.search(log):
@@ -56,7 +64,7 @@ def main():
     junit = ARTIFACTS / 'gut.xml'
     junit.unlink(missing_ok=True)
     run('gut', [godot, '--headless', '--path', str(ROOT), '--script',
-                'res://addons/gut/gut_cmdln.gd', '-gexit'])
+                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=300)
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
     if len(cases) < 121 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
