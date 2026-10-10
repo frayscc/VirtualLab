@@ -75,6 +75,8 @@ func test_switch_three_states_motor_and_led_have_working_presentations() -> void
 	view.advance_motor(0.01)
 	assert_almost_eq(view.fan.rotation.x, 0.0, 1e-7)
 	var led: EquipmentState = add(&"led")
+	assert_not_null(lab.world.views[led.id].filament)
+	assert_eq((lab.world.views[led.id].filament as MeshInstance3D).material_override, lab.world.views[led.id].lamp_surface)
 	lab.world.views[led.id].set_brightness(1.0)
 	assert_gt(lab.world.views[led.id].lamp_surface.emission_energy_multiplier, 0.0)
 	assert_eq(lab.world.views[led.id].terminals.size(), 2)

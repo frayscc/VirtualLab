@@ -33,6 +33,7 @@ func _run() -> void:
 	for view: EquipmentView in lab.world.views.values():
 		valid = valid and view.model != null and not view.terminals.is_empty()
 	valid = valid and ResourceLoader.exists("res://assets/branding/boot.png")
+	valid = valid and lab.world.views[items.led.id].filament != null
 	valid = valid and lab.world.views[items.motor.id].fan != null
 	valid = valid and lab.world.views[items.galvanometer.id].meter_pivot != null
 	lab.session.select(items.ammeter.id)
