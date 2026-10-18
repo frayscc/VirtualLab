@@ -330,6 +330,7 @@ func build_ui() -> void:
 	author.name = "AuthorCredit"
 	footer.add_child(author)
 	reset_dialog = ConfirmationDialog.new()
+	reset_dialog.theme = theme
 	reset_dialog.title = "清空实验台"
 	reset_dialog.dialog_text = "清空当前实验台？请先保存需要保留的实验；清空后可撤销。"
 	reset_dialog.ok_button_text = "清空"

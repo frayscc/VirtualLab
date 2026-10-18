@@ -98,6 +98,9 @@ func test_touch_second_finger_cancels_rewire_and_preserves_original_endpoints() 
 	assert_true(lab.world.wires[f.wire].visible)
 
 func test_source_custom_voltage_caption_and_delete_confirmation() -> void:
+	assert_eq(lab.classroom.save_dialog.get_theme_default_font(), lab.theme.default_font)
+	assert_eq(lab.classroom.confirm.get_theme_default_font(), lab.theme.default_font)
+	assert_eq(lab.classroom.message.get_theme_default_font(), lab.theme.default_font)
 	var item: EquipmentState = lab.session.add_equipment(EquipmentCatalog.supply_definition(2))
 	lab.electricity.set_parameter(item.id, "voltage", 12.0)
 	assert_true(lab.world.views[item.id].supply_caption.visible)

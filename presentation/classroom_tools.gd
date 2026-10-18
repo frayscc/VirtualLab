@@ -54,12 +54,14 @@ func setup(host: Control) -> void:
 	save_dialog.file_selected.connect(save_path)
 	open_dialog.file_selected.connect(_open_selected)
 	confirm = ConfirmationDialog.new()
+	confirm.theme = lab.theme
 	confirm.title = "确认操作"
 	confirm.confirmed.connect(func() -> void:
 		if pending_action.is_valid():
 			pending_action.call())
 	add_child(confirm)
 	message = AcceptDialog.new()
+	message.theme = lab.theme
 	add_child(message)
 	lab.world.equipment_delete_requested.connect(request_delete)
 	history.record(snapshot())
@@ -71,6 +73,7 @@ func setup(host: Control) -> void:
 
 func _file_dialog(saving: bool) -> FileDialog:
 	var dialog: FileDialog = FileDialog.new()
+	dialog.theme = lab.theme
 	dialog.title = "保存实验" if saving else "打开实验"
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if saving else FileDialog.FILE_MODE_OPEN_FILE
