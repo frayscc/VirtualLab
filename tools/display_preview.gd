@@ -22,6 +22,10 @@ func _capture() -> void:
 		meters[definition.kind] = item.id
 		index += 1
 	lab.session.select("")
+	for frame: int in range(5):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	host.get_texture().get_image().save_png(output_path.path_join("classroom-4k.png"))
 	lab._toggle_focus()
 	for frame: int in range(20):
 		await process_frame

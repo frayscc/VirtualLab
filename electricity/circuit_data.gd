@@ -59,3 +59,14 @@ func set_parameters(component_id: String, values: Dictionary) -> bool:
 	components[component_id] = replacement
 	revision += 1
 	return true
+
+func reconnect_wire(wire_id: String, endpoint: String, terminal_id: String) -> bool:
+	if not wires.has(wire_id) or endpoint not in ["from", "to"] or not terminals().has(terminal_id):
+		return false
+	var other: String = "to" if endpoint == "from" else "from"
+	if wires[wire_id][other] == terminal_id:
+		return false
+	if wires[wire_id][endpoint] != terminal_id:
+		wires[wire_id][endpoint] = terminal_id
+		revision += 1
+	return true

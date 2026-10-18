@@ -1,0 +1,144 @@
+{
+	"camera": {},
+	"equipment": [
+		{
+			"id": "a3f23c10dc3b8905d87bf1a4aef7520f",
+			"kind": "supply",
+			"parameters": {
+				"voltage": 3.0
+			},
+			"position": [
+				-0.25,
+				-0.25
+			],
+			"variant": "2",
+			"yaw": 0.0
+		},
+		{
+			"id": "a0e6745f9b116d099eb1b39b8c40d06b",
+			"kind": "ammeter",
+			"parameters": {
+				"high_range": 3.0,
+				"low_range": 0.6,
+				"three_terminal": true
+			},
+			"position": [
+				-0.30000001192092896,
+				0.15000000596046448
+			],
+			"variant": "",
+			"yaw": 0.0
+		},
+		{
+			"id": "c67884bb6a062590e26556156dd979e0",
+			"kind": "voltmeter",
+			"parameters": {
+				"high_range": 15.0,
+				"low_range": 3.0,
+				"three_terminal": true
+			},
+			"position": [
+				0.3499999940395355,
+				0.15000000596046448
+			],
+			"variant": "",
+			"yaw": 0.0
+		},
+		{
+			"id": "599ac6ebdc1261be7fd5c8878846676e",
+			"kind": "resistor",
+			"parameters": {
+				"resistance": 10.0
+			},
+			"position": [
+				0.10000000149011612,
+				0.10000000149011612
+			],
+			"variant": "",
+			"yaw": 0.0
+		},
+		{
+			"id": "deabb030025bea3d6f83dfe31845fe0e",
+			"kind": "switch",
+			"parameters": {
+				"closed": true
+			},
+			"position": [
+				-0.05000000074505806,
+				-0.25
+			],
+			"variant": "",
+			"yaw": 0.0
+		},
+		{
+			"id": "604b4fd6fd8365441fa454f2db19259e",
+			"kind": "resistor",
+			"parameters": {
+				"resistance": 20.0
+			},
+			"position": [
+				0.10000000149011612,
+				-0.10000000149011612
+			],
+			"variant": "",
+			"yaw": 0.0
+		}
+	],
+	"module": "electricity",
+	"schema_version": 1,
+	"state": {
+		"energy": {},
+		"hazard": {},
+		"nonideal": {}
+	},
+	"wires": [
+		{
+			"color": "red",
+			"from": "a3f23c10dc3b8905d87bf1a4aef7520f::p",
+			"id": "e4cf94c681eac3fe40170dd8bd0eed1f",
+			"to": "deabb030025bea3d6f83dfe31845fe0e::a"
+		},
+		{
+			"color": "red",
+			"from": "deabb030025bea3d6f83dfe31845fe0e::b",
+			"id": "36519b0287f069f10e15daa3ae173ab4",
+			"to": "a0e6745f9b116d099eb1b39b8c40d06b::high"
+		},
+		{
+			"color": "red",
+			"from": "a0e6745f9b116d099eb1b39b8c40d06b::n",
+			"id": "b44565d67043c48d6978282fb9de2f28",
+			"to": "599ac6ebdc1261be7fd5c8878846676e::a"
+		},
+		{
+			"color": "blue",
+			"from": "c67884bb6a062590e26556156dd979e0::low",
+			"id": "e08916adf3c4c3000b0cd7e9fe834c09",
+			"to": "599ac6ebdc1261be7fd5c8878846676e::a"
+		},
+		{
+			"color": "blue",
+			"from": "c67884bb6a062590e26556156dd979e0::n",
+			"id": "133e08ef58ac962d46a0d754c6e865fb",
+			"to": "599ac6ebdc1261be7fd5c8878846676e::b"
+		},
+		{
+			"color": "red",
+			"from": "599ac6ebdc1261be7fd5c8878846676e::a",
+			"id": "c01fa0b1ee9b71c29ad8f608bc15235a",
+			"to": "604b4fd6fd8365441fa454f2db19259e::a"
+		},
+		{
+			"color": "black",
+			"from": "599ac6ebdc1261be7fd5c8878846676e::b",
+			"id": "7f9d6bc20534fd0ddb03fd5d7fbaac46",
+			"to": "604b4fd6fd8365441fa454f2db19259e::b"
+		},
+		{
+			"color": "black",
+			"from": "599ac6ebdc1261be7fd5c8878846676e::b",
+			"id": "9700ed1912066048b5b1b6eef3f2d116",
+			"to": "a3f23c10dc3b8905d87bf1a4aef7520f::n"
+		}
+	]
+}

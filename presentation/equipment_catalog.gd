@@ -4,7 +4,7 @@ extends RefCounted
 static func definitions() -> Array[EquipmentDefinition]:
 	var result: Array[EquipmentDefinition] = []
 	var rows: Array[Array] = [
-		["supply", "直流电源", Vector2(0.180, 0.048), 0.043, Color("365e79")],
+		["supply", "干电池", Vector2(0.180, 0.048), 0.043, Color("365e79")],
 		["bulb", "小灯泡", Vector2(0.090, 0.035), 0.053, Color("ead8a3")],
 		["switch", "开关", Vector2(0.090, 0.035), 0.060, Color("456f62")],
 		["resistor", "定值电阻", Vector2(0.100, 0.040), 0.040, Color("ccb99b")],
@@ -67,3 +67,15 @@ static func resistor_definition(resistance: int) -> EquipmentDefinition:
 	var definition: EquipmentDefinition = definitions()[3]
 	definition.variant = StringName(str(resistance))
 	return definition
+
+static func resolve(kind: String, variant: String) -> EquipmentDefinition:
+	if kind == "supply":
+		return supply_definition(int(variant)) if variant in ["1", "2", "3", "4"] else null
+	if kind == "resistor" and not variant.is_empty():
+		return resistor_definition(int(variant)) if variant in ["5", "10", "15", "20", "25", "30"] else null
+	if not variant.is_empty():
+		return null
+	for definition: EquipmentDefinition in definitions():
+		if str(definition.kind) == kind:
+			return definition
+	return null

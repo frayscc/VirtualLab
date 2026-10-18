@@ -3,6 +3,52 @@ extends RefCounted
 ## MNA per conductive island, no rendering, scene-tree, or artificial grounding resistors.
 
 func solve(data: CircuitData) -> CircuitResult:
+	var combined: CircuitResult = CircuitResult.new()
+	if data == null or not _validate(data, combined):
+		if data == null:
+			combined.diagnose("invalid_input", "error")
+		return combined
+	combined.revision = data.revision
+	# Partition at actual conductive islands, then join islands sharing a component.
+	# A multi-terminal component remains atomic; wholly separate equipment networks are isolated.
+	var graph: CircuitTopology = CircuitTopology.build(data)
+	var groups: CircuitTopology = CircuitTopology.new()
+	for key: String in graph.parent:
+		groups.add_node(key)
+	for key: String in graph.parent:
+		groups.merge(key, graph.find_node(key))
+	for branch: Dictionary in graph.branches:
+		groups.merge(branch.a, branch.b)
+	var partitions: Dictionary = {}
+	# A component is atomic for nonlinear iteration and measurement; disconnected components stay separate.
+	for c: CircuitComponent in data.components.values():
+		var keys: Array[String] = c.terminal_ids()
+		for key: String in keys:
+			groups.merge(keys[0], key)
+	for c: CircuitComponent in data.components.values():
+		var group: String = groups.find_node(c.terminal_ids()[0])
+		if not partitions.has(group):
+			partitions[group] = CircuitData.new()
+		partitions[group].add_component(c)
+	for id: String in data.wires:
+		var wire: Dictionary = data.wires[id]
+		groups.merge(wire["from"], wire["to"])
+	# Wire unions already exist in graph; keys above are canonical after component joins.
+	for id: String in data.wires:
+		var wire: Dictionary = data.wires[id]
+		var group: String = groups.find_node(wire["from"])
+		partitions[group].connect_wire(id, wire["from"], wire["to"], wire.color)
+	for part: CircuitData in partitions.values():
+		var result: CircuitResult = _solve_connected(part)
+		for field: String in ["terminal_nodes", "terminal_voltages", "terminal_islands", "component_values"]:
+			combined.get(field).merge(result.get(field))
+		for diagnostic: Dictionary in result.diagnostics:
+			combined.diagnose(diagnostic.code, diagnostic.severity, diagnostic.component_id, diagnostic.detail)
+		for field: String in ["max_kcl_residual", "max_power_residual", "max_kcl_relative_residual", "max_power_relative_residual"]:
+			combined.set(field, maxf(combined.get(field), result.get(field)))
+	return combined
+
+func _solve_connected(data: CircuitData) -> CircuitResult:
 	if data == null:
 		return _solve_leds(data)
 	var validation: CircuitResult = CircuitResult.new()

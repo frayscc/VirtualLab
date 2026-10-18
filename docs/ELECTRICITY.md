@@ -120,3 +120,6 @@ ElectricitySession 观察 LabSession；Phase 2 当时仅电源、灯泡、开关
 ## 2026-10-10：器材故障补充
 
 source/ammeter/voltmeter/galvanometer支持failed:bool，失效后端子不变、内部开路，表的reading=null且保留实际接线量程元数据。新增equipment_failed及meter_short_hazard诊断；理想表直接完成电源短路时只报告拓扑风险，不生成无限电流。ElectricitySession使用独立EquipmentFailure累积教学风险并提供replace_equipment，阈值、冷却、表现与限制见[PERFORMANCE_AND_FAULTS.md](PERFORMANCE_AND_FAULTS.md)。本补充替代上文“仪表仅提示、不烧表”的旧阶段说明。
+
+## Phase 4补充
+DCSolver按互不连接的器材网络分别求解并合并结果。局部短路或约束冲突仍诊断error，同时保留其他网络的确定量；同一多端器材仍作为一个原子关联网络。LED支持failed，故障开路；正向超过1.5倍额定电流按(ratio−1.5)/s累计，反向超过5V按(|U|−5)/5 /s累计，上限4/s，解除后15%/s冷却；这是教学损坏近似。保存实验保留电气参数和累计值，但结果重新解算。端点改接经CircuitData.reconnect_wire验证后原子替换，导线ID/颜色/另一端不变。

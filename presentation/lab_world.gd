@@ -4,7 +4,9 @@ signal wire_selection_changed(id: String)
 signal interaction_finished
 signal connection_hint(text: String)
 signal equipment_activated(id: String)
+signal equipment_delete_requested(id: String)
 signal reading_exit_requested
+var restoring: bool = false
 var session: LabSession
 var rig: OrbitCamera
 var views: Dictionary[String, EquipmentView] = {}
@@ -38,6 +40,7 @@ var queued_fraction: float = 0.0
 var touches: Dictionary[int, Vector2] = {}
 var touch_gesture: bool = false
 var render_revision: int = 0
+var endpoint_drag: WireEndpointDrag = WireEndpointDrag.new()
 var preview_wire: WireView
 
 func _ready() -> void:
@@ -86,11 +89,14 @@ func bind_electricity(value: ElectricitySession) -> void:
 func _apply_component(id: String) -> void:
 	render_revision += 1
 	if views.has(id) and electricity.circuit.components.has(id):
+		views[id].effects_enabled = not restoring
 		var c: CircuitComponent = electricity.circuit.components[id]
-		if c.kind == "source" or c.kind in EquipmentFailure.METERS:
+		if c.kind in ["source", "led"] or c.kind in EquipmentFailure.METERS:
 			views[id].set_fault(c.parameters.get("failed", false))
 			if c.parameters.get("failed", false) or electricity.failure.exposure.get(id, 0.0) > 0.0:
 				views[id].set_hazard(electricity.failure.exposure.get(id, 1.0 if c.parameters.get("failed", false) else 0.0))
+		if c.kind == "source":
+			views[id].set_supply_voltage(c.value("voltage", 3.0))
 		if c.kind == "switch":
 			views[id].set_switch_closed(c.parameters.get("closed", false))
 		elif c.kind == "spdt":
@@ -170,7 +176,10 @@ func update_wire_endpoints() -> void:
 			var first: String = view.from_terminal if view.from_terminal < view.to_terminal else view.to_terminal
 			var last: String = view.to_terminal if view.from_terminal < view.to_terminal else view.from_terminal
 			entries.append({"id": id, "a": terminals[first].global_position, "b": terminals[last].global_position, "from_owner": first.get_slice("::", 0), "to_owner": last.get_slice("::", 0)})
-	var paths: Dictionary[String, PackedVector3Array] = WireLayout.paths(entries)
+	var moving: String = drag_id if primary_active else ""
+	if not moving.is_empty():
+		entries = entries.filter(func(entry: Dictionary) -> bool: return entry.from_owner == moving or entry.to_owner == moving)
+	var paths: Dictionary[String, PackedVector3Array] = WireLayout.paths(entries, moving.is_empty())
 	for id: String in paths:
 		var path: PackedVector3Array = paths[id]
 		if wires[id].from_terminal > wires[id].to_terminal:
@@ -190,6 +199,7 @@ func select_wire(id: String) -> void:
 	wire_selection_changed.emit(selected_wire)
 
 func cancel_connection() -> void:
+	endpoint_drag.cancel(self)
 	render_revision += 1
 	pending_terminal = ""
 	hovered_terminal = ""
@@ -426,7 +436,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not selected_wire.is_empty():
 					electricity.remove_wire(selected_wire)
 				else:
-					session.remove_equipment(session.selected_id)
+					equipment_delete_requested.emit(session.selected_id)
 			elif key.keycode == KEY_R:
 				session.rotate_equipment(session.selected_id, PI / 4.0)
 			elif key.keycode == KEY_ESCAPE:
@@ -481,6 +491,8 @@ func _begin_primary(screen: Vector2, touch: bool) -> void:
 	press_position = screen
 	pointer_moved = false
 	pressed_terminal = pick_terminal(screen, touch)
+	if endpoint_drag.begin(self, screen, touch):
+		return
 	var body: String = pick_equipment(screen)
 	for candidate: String in views:
 		if views[candidate].switch_pivot != null and pick_knife(candidate, screen, touch):
@@ -525,6 +537,8 @@ func _begin_primary(screen: Vector2, touch: bool) -> void:
 
 func _move_primary(screen: Vector2, relative: Vector2) -> void:
 	pointer = screen
+	if endpoint_drag.move(self, screen):
+		return
 	pointer_moved = pointer_moved or screen.distance_to(press_position) > (10.0 if primary_touch else 4.0)
 	if not pressed_knife.is_empty() and pointer_moved and views.has(pressed_knife):
 		_drag_knife(screen)
@@ -549,6 +563,9 @@ func flush_slider_change() -> void:
 			electricity.set_parameter(id, "position", queued_fraction)
 
 func _end_primary(commit: bool) -> void:
+	var reconnected: bool = endpoint_drag.finish(self, commit)
+	if reconnected:
+		pressed_terminal = ""
 	flush_slider_change()
 	if commit and primary_active and not pointer_moved:
 		if not pressed_terminal.is_empty():
@@ -567,6 +584,7 @@ func _end_primary(commit: bool) -> void:
 	pressed_terminal = ""
 	pressed_knife = ""
 	if was_active:
+		update_wire_endpoints()
 		interaction_finished.emit()
 
 func cancel_touch(index: int) -> void:

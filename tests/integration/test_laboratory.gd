@@ -13,9 +13,11 @@ func test_library_button_and_properties_and_delete_are_connected() -> void:
 	assert_eq(lab.session.equipment.size(), 1)
 	var id: String = lab.session.selected_id
 	assert_true(lab.world.views.has(id))
-	assert_true(lab.properties.text.contains("直流电源"))
+	assert_true(lab.properties.text.contains("干电池"))
 	assert_true(lab.world.views[id].selection_ring.visible)
 	lab.find_child("DeleteEquipment", true, false).pressed.emit()
+	assert_eq(lab.session.equipment.size(), 1, "confirmation prevents accidental deletion")
+	lab.classroom.confirm.confirmed.emit()
 	await wait_physics_frames(2)
 	assert_eq(lab.session.equipment.size(), 0)
 	assert_eq(lab.world.views.size(), 0)
@@ -112,13 +114,15 @@ func test_release_over_side_panel_cancels_drag() -> void:
 	assert_eq(lab.world.drag_id, "")
 
 func test_battery_count_changes_model_without_changing_identity_or_other_supplies() -> void:
-	lab.supply_choice.select(0)
 	lab.find_child("Add_supply", true, false).pressed.emit()
 	var first: EquipmentState = lab.session.equipment[lab.session.selected_id]
+	assert_eq(first.definition.variant, &"2", "left library adds dry cells without count selector")
+	assert_null(lab.find_child("SupplyCellChoice", true, false))
+	lab.cell_count.item_selected.emit(0)
 	assert_eq(first.definition.variant, &"1")
-	lab.supply_choice.select(3)
 	lab.find_child("Add_supply", true, false).pressed.emit()
 	var second: EquipmentState = lab.session.equipment[lab.session.selected_id]
+	lab.cell_count.item_selected.emit(3)
 	assert_eq(second.definition.variant, &"4")
 	lab.session.select(first.id)
 	for count: int in range(1, 5):
@@ -161,6 +165,6 @@ func test_4k_layout_preserves_native_3d_pixels_and_large_workspace() -> void:
 	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "disabled")
 	assert_eq(large_lab.subviewport.size, Vector2i(large_lab.viewport_container.size))
 	assert_gt(large_lab.subviewport.size.x, 3500)
-	assert_gt(large_lab.subviewport.size.y, 2000)
+	assert_gt(large_lab.subviewport.size.y, 1944, "at least 90% of 4K height despite document toolbar")
 	assert_false(large_lab.inspector_panel.visible)
 	assert_eq(large_lab.subviewport.msaa_3d, Viewport.MSAA_4X)

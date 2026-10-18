@@ -25,7 +25,7 @@ func _ready() -> void:
 	for i: int in range(7):
 		smoke.append(_sphere(0.005, Color(0.3, 0.3, 0.32, 0.6), false))
 	caption = Label3D.new()
-	caption.text = {"lamp": "灯丝烧断！", "battery": "电池过热失效 · 教学示意", "meter": "表头损坏！"}[kind]
+	caption.text = {"lamp": "灯丝烧断！", "battery": "电池过热失效 · 教学示意", "meter": "表头损坏！", "led": "LED已损坏！"}[kind]
 	caption.font = load("res://assets/fonts/NotoSansSC.ttf")
 	caption.font_size = 64
 	caption.pixel_size = 0.00025

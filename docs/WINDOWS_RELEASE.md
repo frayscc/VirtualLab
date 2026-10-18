@@ -22,3 +22,6 @@ python3 tools/export_windows.py --godot /path/to/Godot \
 也可手动运行 `Publish verified Windows release`，填写成功的 Windows build run ID 与既有标签。该工作流在 GitHub 内下载构建产物，核对 build 成功、workflow 名称、标签提交、SHA256、包内 EXE 一致性和原生验证标记后才发布，避免本机网络下载速度影响上传。它不会重新编译或替换已经测试过的包。
 
 Windows 人工验收：断网解压 ZIP 并启动，检查中文文字和模型；按包内说明搭建 3 V / 10 Ω 测量；操作接线、表盘特写、闸刀、滑片两端、烧灯和换灯；确认声画、缩放、拖动、窗口调整。记录 Windows 版本、显卡、分辨率和帧率。自动 headless 检查不能代替这些步骤。
+
+## v0.4.0资源分离
+export_presets.cfg关闭embed_pck，产物为VirtualLab.exe及同目录VirtualLab.pck。发布只推荐完整ZIP；独立EXE下载必须配同版PCK。构建脚本将PCK写入ZIP并同时生成EXE/PCK/ZIP的SHA256；发布流水线核对三者哈希和包内文件一致性。脚本、模型和字体仍在一个资源包中，尚无逐模型热更新。Phase4保存/改线与验收见PHASE4_ACCEPTANCE.md。

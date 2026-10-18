@@ -158,7 +158,7 @@ func replace_equipment(id: String) -> void:
 	var c: CircuitComponent = circuit.components[id]
 	if c.kind == "lamp":
 		replace_lamp(id)
-	elif c.kind == "source" or c.kind in EquipmentFailure.METERS:
+	elif c.kind in ["source", "led"] or c.kind in EquipmentFailure.METERS:
 		failure.reset(id)
 		set_parameter(id, "failed", false)
 		hazard_changed.emit(id, 0.0)
@@ -182,3 +182,28 @@ func set_ideal(id: String, ideal: bool) -> void:
 		nonideal_resistance[id] = current
 	var fallback: float = {"source": 0.5, "ammeter": 0.1, "voltmeter": 3000.0}[circuit.components[id].kind]
 	set_parameter(id, key, 0.0 if ideal else nonideal_resistance.get(id, fallback))
+
+func reconnect_wire(id: String, endpoint: String, terminal_id: String) -> bool:
+	if not circuit.reconnect_wire(id, endpoint, terminal_id):
+		return false
+	dirty = true
+	topology_changed.emit()
+	return true
+
+func restore_data(data: CircuitData, saved: Dictionary) -> void:
+	circuit = data
+	failure.exposure.clear()
+	overload_energy.clear()
+	nonideal_resistance.clear()
+	for id: String in saved.get("hazard", {}):
+		failure.exposure[id] = float(saved.hazard[id])
+	for id: String in saved.get("energy", {}):
+		overload_energy[id] = float(saved.energy[id])
+	for id: String in saved.get("nonideal", {}):
+		nonideal_resistance[id] = float(saved.nonideal[id])
+	dirty = true
+	topology_changed.emit()
+	for id: String in circuit.components:
+		component_changed.emit(id)
+		hazard_changed.emit(id, failure.exposure.get(id, 0.0))
+	flush()

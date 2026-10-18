@@ -27,10 +27,13 @@ var burn_effect: LampBurnEffect
 var rotor: Node3D
 var fan: Node3D
 var motor_speed: float = 0.0
+var effects_enabled: bool = true
 var failed: bool = false
 var fault_effect: LampBurnEffect
 var hazard_label: Label3D
 var heat_surfaces: Array[StandardMaterial3D] = []
+var cell_captions: Array[Label3D] = []
+var supply_caption: Label3D
 var nameplate: TextMesh
 
 func setup(item: EquipmentState) -> void:
@@ -51,6 +54,8 @@ func _rebuild() -> void:
 	slider = null
 	filament = null
 	nameplate = null
+	supply_caption = null
+	cell_captions.clear()
 	rotor = null
 	fan = null
 	for child: Node in get_children():
@@ -283,7 +288,7 @@ func set_slider(value: float) -> void:
 		slider.position = slider_origin + Vector3((clampf(value, 0.0, 1.0) - 0.5) * 0.09, 0, 0)
 
 func set_burned(value: bool) -> void:
-	if value and not burned:
+	if value and not burned and effects_enabled:
 		burn_effect = LampBurnEffect.new()
 		add_child(burn_effect)
 	elif not value and is_instance_valid(burn_effect):
@@ -300,9 +305,10 @@ func set_fault(value: bool) -> void:
 		return
 	failed = value
 	if failed:
-		fault_effect = LampBurnEffect.new()
-		fault_effect.kind = "battery" if state.definition.kind == &"supply" else "meter"
-		add_child(fault_effect)
+		if effects_enabled:
+			fault_effect = LampBurnEffect.new()
+			fault_effect.kind = "battery" if state.definition.kind == &"supply" else "led" if state.definition.kind == &"led" else "meter"
+			add_child(fault_effect)
 		meter_velocity = 0.0
 		meter_elapsed = 3.0
 		if meter_pivot != null:
@@ -336,3 +342,34 @@ func set_hazard(level: float) -> void:
 
 func has_animation() -> bool:
 	return (meter_pivot != null and not failed and meter_elapsed < 3.0) or absf(motor_speed) > 0.0001 or (is_instance_valid(burn_effect) and not burn_effect.is_queued_for_deletion()) or (is_instance_valid(fault_effect) and not fault_effect.is_queued_for_deletion())
+
+func set_supply_voltage(voltage: float) -> void:
+	if state.definition.kind != &"supply":
+		return
+	var nominal: float = 1.5 * int(str(state.definition.variant))
+	var custom: bool = absf(voltage - nominal) > 0.00001
+	for node: Node in model.find_children("*__Cell_*__WarmWhite_Dial", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).visible = not custom
+	if supply_caption == null:
+		supply_caption = Label3D.new()
+		supply_caption.font = load("res://assets/fonts/NotoSansSC.ttf")
+		supply_caption.font_size = 48
+		supply_caption.pixel_size = 0.00006
+		supply_caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		supply_caption.position = Vector3(0, 0.056, 0)
+		add_child(supply_caption)
+	if cell_captions.is_empty():
+		for cell: Node in model.find_children("*__Cell_?", "Node3D", true, false):
+			var caption: Label3D = Label3D.new()
+			caption.font = supply_caption.font
+			caption.font_size = 48
+			caption.pixel_size = 0.00005
+			caption.position = Vector3(0, 0.045, 0)
+			caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			cell.add_child(caption)
+			cell_captions.append(caption)
+	for caption: Label3D in cell_captions:
+		caption.visible = custom
+		caption.text = "−  %.2f V  +" % (voltage / maxi(1, cell_captions.size()))
+	supply_caption.visible = custom
+	supply_caption.text = "%.2f V · 自定义教学电源" % voltage

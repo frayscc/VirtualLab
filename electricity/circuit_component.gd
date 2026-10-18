@@ -43,7 +43,7 @@ func validation_error() -> String:
 			return "invalid_parameter"
 		var raw: Variant = parameters[key]
 		if key in ["closed", "burned", "three_terminal", "temperature_dependent", "stalled", "failed"]:
-			var expected_kind: bool = (key == "failed" and kind in ["source", "ammeter", "voltmeter", "galvanometer"]) or (key == "stalled" and kind == "motor") or (key == "closed" and kind == "switch") or (key in ["burned", "temperature_dependent"] and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
+			var expected_kind: bool = (key == "failed" and kind in ["source", "ammeter", "voltmeter", "galvanometer", "led"]) or (key == "stalled" and kind == "motor") or (key == "closed" and kind == "switch") or (key in ["burned", "temperature_dependent"] and kind == "lamp") or (key == "three_terminal" and kind in ["ammeter", "voltmeter"])
 			if not expected_kind or not raw is bool:
 				return "invalid_parameter"
 			continue
@@ -56,7 +56,7 @@ func validation_error() -> String:
 		"source": allowed = ["voltage", "internal_resistance", "failed"]
 		"resistor": allowed = ["resistance"]
 		"spdt": allowed = ["throw"]
-		"led": allowed = ["forward_voltage", "resistance", "rated_current"]
+		"led": allowed = ["forward_voltage", "resistance", "rated_current", "failed"]
 		"motor": allowed = ["resistance", "constant", "drag", "stalled"]
 		"galvanometer": allowed = ["resistance", "series_resistance", "range", "failed"]
 		"lamp": allowed = ["resistance", "rated_power", "burned", "failure_energy", "temperature_dependent"]

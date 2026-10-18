@@ -38,7 +38,6 @@ var rotate_left: Button
 var rotate_right: Button
 var delete_button: Button
 var reset_dialog: ConfirmationDialog
-var supply_choice: OptionButton
 var cell_count: OptionButton
 var cell_controls: VBoxContainer
 var library_panel: Control
@@ -53,6 +52,9 @@ var rendered_size: Vector2i
 var render_requests: int = 0
 var quiet_seconds: float = 0.0
 var previous_max_fps: int = 0
+var classroom: ClassroomTools
+var fault_focus: Button
+var fault_id: String = ""
 var quality_choice: OptionButton
 
 func _ready() -> void:
@@ -75,6 +77,9 @@ func _ready() -> void:
 	session.equipment_added.connect(_on_equipment_added)
 	session.equipment_removed.connect(_on_equipment_removed)
 	_refresh_properties("")
+	classroom = ClassroomTools.new()
+	add_child(classroom)
+	classroom.setup(self)
 
 func build_ui() -> void:
 	var background: ColorRect = ColorRect.new()
@@ -118,7 +123,6 @@ func build_ui() -> void:
 	library.add_child(label("器材库", 22))
 	library.add_child(label("点击添加 · 拖动摆放", 16))
 	library.add_child(label("电源与通断", 18))
-	supply_choice = _cell_selector(library, "SupplyCellChoice")
 	var definitions: Dictionary = {}
 	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
 		definitions[definition.kind] = definition
@@ -170,7 +174,7 @@ func build_ui() -> void:
 	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_container.custom_minimum_size = Vector2(340, 300)
 	centre.add_child(viewport_container)
-	var guide: Label = label("点接线柱接线 · 拖器材摆放 · 拖闸刀开合 · 接点吸附", 16)
+	var guide: Label = label("点柱接线 · 长按线头改接 · 拖器材摆放 · 拖闸刀开合", 16)
 	guide.name = "OperationGuide"
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	viewport_container.add_child(guide)
@@ -304,6 +308,9 @@ func build_ui() -> void:
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(status)
+	fault_focus = button(footer, "定位提示", _focus_fault, "FocusFault")
+	fault_focus.size_flags_horizontal = Control.SIZE_FILL
+	fault_focus.visible = false
 	quality_choice = OptionButton.new()
 	quality_choice.name = "RenderQuality"
 	for caption_text: String in ["省电", "均衡", "精细"]:
@@ -324,7 +331,7 @@ func build_ui() -> void:
 	footer.add_child(author)
 	reset_dialog = ConfirmationDialog.new()
 	reset_dialog.title = "清空实验台"
-	reset_dialog.dialog_text = "删除当前所有器材？本阶段尚未提供撤销。"
+	reset_dialog.dialog_text = "清空当前实验台？请先保存需要保留的实验；清空后可撤销。"
 	reset_dialog.ok_button_text = "清空"
 	reset_dialog.cancel_button_text = "取消"
 	reset_dialog.confirmed.connect(session.reset)
@@ -387,7 +394,7 @@ func _add_equipment(definition: EquipmentDefinition) -> void:
 	_exit_reading()
 	var chosen: EquipmentDefinition = definition
 	if definition.kind == &"supply":
-		chosen = EquipmentCatalog.supply_definition(supply_choice.selected + 1)
+		chosen = EquipmentCatalog.supply_definition(2)
 	if session.add_equipment(chosen) == null:
 		status.text = "已达到 40 件器材上限，请删除一些器材。"
 
@@ -395,7 +402,7 @@ func _rotate(radians: float) -> void:
 	session.rotate_equipment(session.selected_id, radians)
 
 func _delete_selected() -> void:
-	session.remove_equipment(session.selected_id)
+	classroom.request_delete(session.selected_id)
 
 func _reset_camera() -> void:
 	_exit_reading()
@@ -441,6 +448,23 @@ func _refresh_properties(id: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if classroom != null and (event.ctrl_pressed or event.meta_pressed):
+			match event.keycode:
+				KEY_S:
+					if event.shift_pressed:
+						classroom.save_as()
+					else:
+						classroom.save()
+				KEY_O: classroom.open()
+				KEY_Z:
+					if event.shift_pressed:
+						classroom.redo()
+					else:
+						classroom.undo()
+				KEY_Y: classroom.redo()
+				_: return
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_F11:
 			_toggle_fullscreen()
 			get_viewport().set_input_as_handled()
@@ -469,6 +493,8 @@ func _update_render_size() -> void:
 func _toggle_focus() -> void:
 	world.cancel_interaction()
 	focused_workspace = not focused_workspace
+	if classroom != null:
+		classroom.document_bar.visible = not focused_workspace
 	library_panel.visible = not focused_workspace
 	focus_button.text = "展开面板 [Tab]" if focused_workspace else "收起面板"
 	_refresh_properties(session.selected_id)
@@ -509,9 +535,12 @@ func _change_cell_count(index: int) -> void:
 	session.reconfigure_equipment(session.selected_id, EquipmentCatalog.supply_definition(index + 1))
 
 func _process(_delta: float) -> void:
+	world.endpoint_drag.advance(world, _delta)
 	world.flush_slider_change()
 	electricity.flush()
 	electricity.advance(_delta)
+	if classroom != null:
+		classroom.tick(_delta)
 	var changed: bool = rendered_revision != world.render_revision or rendered_camera != world.rig.camera.global_transform or rendered_size != subviewport.size
 	var active: bool = changed or world.has_animation()
 	quiet_seconds = 0.0 if active else quiet_seconds + _delta
@@ -601,7 +630,7 @@ func _refresh_electrical(id: String) -> void:
 	if not is_switch and not is_meter:
 		parameter_input.min_value = 0.1 if component.kind == "lamp" else 0.0
 		parameter_input.max_value = 24.0 if component.kind == "source" else 10000.0
-		parameter_label.text = ("电动势 / V" if component.value("internal_resistance", 0.0) > 0.0 else "电压 / V") if component.kind == "source" else "仿真电阻 / Ω"
+		parameter_label.text = ("电动势 / V" if component.value("internal_resistance", 0.0) > 0.0 else "电源组电压 / V（可调教学模型）") if component.kind == "source" else "仿真电阻 / Ω"
 		if component.kind == "lamp" and component.parameters.get("temperature_dependent", false):
 			parameter_label.text = "额定热态电阻 / Ω"
 		var key: String = "voltage" if component.kind == "source" else "forward_voltage" if component.kind == "led" else "resistance"
@@ -647,19 +676,26 @@ func _number(value: Variant) -> String:
 func _on_result(result: CircuitResult) -> void:
 	_refresh_electrical(session.selected_id)
 	counter.text = "%d 件 · %d 条线" % [session.equipment.size(), electricity.circuit.wires.size()]
-	status.text = "点击接线柱连接 · 拖动器材摆放 · 点击闸刀开合。"
-	for diagnostic: Dictionary in result.diagnostics:
-		if diagnostic.get("severity") == "error":
-			var code: String = diagnostic.get("code", "")
-			status.text = "电源短路 · 请移除短接导线。" if code == "source_short" else "电路无法求解 · 请检查连接与电源。"
-			return
-	for diagnostic: Dictionary in result.diagnostics:
-		if diagnostic.get("severity") == "warning":
-			status.text = _diagnostic_text(diagnostic.get("code", ""))
-			return
+	status.text = "点接线柱连接 · 长按线头拖动改接 · 拖闸刀开合"
+	fault_id = ""
+	fault_focus.visible = false
+	var rows: Array[Dictionary] = CircuitMessages.sorted_diagnostics(result)
+	if not rows.is_empty() and rows[0].severity != "info":
+		var diagnostic: Dictionary = rows[0]
+		fault_id = diagnostic.component_id
+		var prefix: String = session.equipment[fault_id].definition.display_name + " · " if session.equipment.has(fault_id) else ""
+		status.text = prefix + _diagnostic_text(diagnostic.code)
+		fault_focus.visible = session.equipment.has(fault_id)
+		if rows.size() > 1:
+			status.tooltip_text = "\n".join(rows.map(func(row: Dictionary) -> String: return _diagnostic_text(row.code)))
+
+func _focus_fault() -> void:
+	if session.equipment.has(fault_id):
+		session.select(fault_id)
+		_inspect_selected()
 
 func _diagnostic_text(code: String) -> String:
-	return {"meter_short_hazard": "电流表短接电源 · 过载风险", "equipment_failed": "器材已损坏 · 排除故障后一键更换", "led_over_current": "LED过流 · 请增加串联电阻", "led_reverse_voltage": "LED反向电压过大", "diode_nonconvergence": "LED电路未收敛", "meter_reversed": "仪表接反", "meter_over_range": "仪表超量程", "meter_multiple_ranges": "同时连接两档 · 请保留一档", "measurement_undefined": "测量未确定 · 请完成接线", "lamp_burned": "灯丝已烧断 · 请更换灯泡", "source_short_limited": "电源短路 · 电流由内阻限制", "non_unique_solution": "电路存在未确定量"}.get(code, "电路提示：" + code)
+	return CircuitMessages.text(code)
 
 func _change_reading_visibility(_enabled: bool) -> void:
 	_refresh_electrical(session.selected_id)

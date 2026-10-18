@@ -4,7 +4,7 @@ extends RefCounted
 const CELL: float = 0.055
 const SAMPLES: int = 12
 
-static func paths(entries: Array[Dictionary]) -> Dictionary[String, PackedVector3Array]:
+static func paths(entries: Array[Dictionary], relax: bool = true) -> Dictionary[String, PackedVector3Array]:
 	var parent: Dictionary[String, String] = {}
 	for entry: Dictionary in entries:
 		for key: String in [entry.from_owner, entry.to_owner]:
@@ -41,7 +41,7 @@ static func paths(entries: Array[Dictionary]) -> Dictionary[String, PackedVector
 		controls.append(control)
 		bases.append(control)
 	# Spatial buckets bound neighbour search; endpoint pinning permits multiple wires per post.
-	for iteration: int in range(6):
+	for iteration: int in range(6 if relax and entries.size() <= 24 else 0):
 		var buckets: Dictionary = {}
 		for i: int in range(entries.size()):
 			for sample: int in range(1, SAMPLES):

@@ -53,7 +53,16 @@ func _run() -> void:
 	valid = valid and faults.latest.has_diagnostic("equipment_failed")
 	faults.replace_equipment("battery")
 	valid = valid and not faults.circuit.components.battery.parameters.get("failed", false) and faults.circuit.wires.size() == 1
-	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 14 models, eleven equipment kinds, branding, meter JSON, audio, cached-render/wire/fault/replacement, A=", current, " V=", voltage)
+	var saved: Dictionary = ExperimentDocument.capture(lab.session, session)
+	var decoded: Dictionary = ExperimentDocument.decode(JSON.parse_string(JSON.stringify(saved, "", true, true)), EquipmentCatalog.resolve)
+	valid = valid and decoded.get("ok", false)
+	if decoded.get("ok", false):
+		var restored: CircuitResult = DCSolver.new().solve(decoded.circuit)
+		valid = valid and absf(restored.component_values[items.ammeter.id].reading - 0.3) < 1e-8
+	valid = valid and lab.classroom != null
+	for index: int in [1, 2, 3]:
+		valid = valid and ExperimentDocument.decode(ClassroomPresets.document(index), EquipmentCatalog.resolve).get("ok", false)
+	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 14 models, eleven equipment kinds, branding, meter JSON, audio, cached-render/wire/fault/replacement/save-roundtrip, A=", current, " V=", voltage)
 	root.remove_child(lab)
 	lab.queue_free()
 	await process_frame

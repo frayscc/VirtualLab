@@ -32,3 +32,15 @@ func test_duplicate_wires_repel_and_zero_length_is_safe() -> void:
 		assert_true(p.is_finite())
 	assert_eq(paths.zero[0], Vector3.ZERO)
 	assert_eq(paths.zero[-1], Vector3.ZERO)
+
+func test_dense_fallback_and_drag_preview_keep_all_endpoints_without_solver_state() -> void:
+	var entries: Array[Dictionary] = []
+	for index: int in range(512):
+		entries.append(_entry(str(index), Vector3(-0.3,0.01,0), Vector3(0.3,0.01,0), "a", "b"))
+	var paths: Dictionary = WireLayout.paths(entries)
+	assert_eq(paths.size(), 512)
+	assert_eq(paths, WireLayout.paths(entries, false), "dense fallback skips relaxation as drag preview does")
+	for entry: Dictionary in entries:
+		assert_eq(paths[entry.id][0], entry.a)
+		assert_eq(paths[entry.id][-1], entry.b)
+		assert_true(paths[entry.id][12].is_finite())

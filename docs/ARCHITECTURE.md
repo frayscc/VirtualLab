@@ -9,7 +9,7 @@ Phase 0 建立可运行的通用实验桌及用户验收的实物参考器材。
 | Core | `EquipmentDefinition`、`EquipmentState`、`LabSession`；器材注册实例、增删、位置、方向、选择、生命周期 | 不引用 Electricity 或 Presentation，不认识电阻、电压、模型节点 |
 | Presentation | `laboratory.gd` 组合入口、原生 Control、LabWorld、OrbitCamera、EquipmentView、几何辅助与展示目录 | 读 Core，几何写入 LabSession，电气写入 ElectricitySession；消费求解结果，不实现公式 |
 | Electricity | CircuitData/Component、CircuitTopology、DCSolver、DenseLinearSystem、CircuitResult | 求解器仅依赖数据/数学；ElectricitySession 观察 Core 信号，不接受 Node3D、材质、相机；独立 GUT 运行。详见 ELECTRICITY.md |
-| Persistence | Phase 4 实现 JSON 编解码、schema_version 和迁移 | 接收/返回数据，不直接控制三维节点；失败载入不得破坏当前实验 |
+| Persistence | ExperimentDocument JSON 编解码、schema_version 验证与迁移边界 | 接收/返回数据，不直接控制三维节点；失败载入不得破坏当前实验 |
 
 主题在根 Control 的 _ready 加载并注入，所有子 Control 继承；不使用首次导入前就加载字体的全局 project theme/custom，避免新检出的工程依赖字体缓存。
 
@@ -24,7 +24,7 @@ Phase 0 建立可运行的通用实验桌及用户验收的实物参考器材。
 - `LabWorld.pick_equipment / table_point` 使用相机投影和独立拾取层 2；桌面网格和空间交叉无电气含义。
 - `OrbitCamera.orbit / pan / zoom / reset_view` 限制距离、俯仰和焦点，避免翻转、无穷远和零距离。
 
-桌面 1.8 × 1.0 m，最大 40 件；移动可重叠，边缘以旋转后的平面 AABB 限制。桌面 Y 固定为 0。鼠标抓取点保留偏移，经过侧栏释放后清除拖动状态。选中和悬停用不同色底板反馈。UI 面板可滚动；模型有静态碰撞盒，只用于拾取，不模拟动力学。
+桌面 1.4 × 1.2 m，最大 40 件；移动可重叠，边缘以旋转后的平面 AABB 限制。桌面 Y 固定为 0。鼠标抓取点保留偏移，经过侧栏释放后清除拖动状态。选中和悬停用不同色底板反馈。UI 面板可滚动；模型有静态碰撞盒，只用于拾取，不模拟动力学。
 
 ## 电路接口与后续边界
 
@@ -32,7 +32,7 @@ Phase 1 电气端子 ID 已采用稳定实例 ID + :: + 本地键，禁止 NodeP
 
 求解入口 DCSolver.solve(CircuitData) 返回 CircuitResult：有限数值或 null（未知）及结构化诊断；拓扑与数值模型独立于渲染。四端滑动变阻器的两段电阻和金属杆节点均参与拓扑。具体单位、符号、默认参数和数值限制见 [电路接口](ELECTRICITY.md)。
 
-未来存档最外层包含 schema_version、实验模块键、设备状态与导线端点；使用相同实例/端子 ID 恢复，不保存引擎临时 object ID。版本迁移单独测试。当前没有保存/读取按钮，避免误导课堂使用者。
+未来存档最外层包含 schema_version、实验模块键、设备状态与导线端点；使用相同实例/端子 ID 恢复，不保存引擎临时 object ID。版本迁移单独测试。Phase 4已加入保存/读取与撤销工作流，详见PHASE4_ACCEPTANCE.md。
 
 ## 验证
 
@@ -54,7 +54,7 @@ GUT：Core 状态不变量与 Production 场景集成测试。Python `tools/veri
 
 七类器材现在全部由 ElectricitySession 绑定。设置仪表 three_terminal=true 使用 low/n/high，旧二端 p/n API 保留；CircuitData 参数替换不得改变端子布局，防止导线悬空。Topology 创建两档独立理想输入支路，记录外部接线，Solver 输出 reading/range/active_port；两档同时接入显示未确定并诊断。
 
-EquipmentView 读取 reading/range 映射指针，原始零角112°、满刻度40°是资产契约；反向/超量程仅截住机械显示，数字保留真实值。未知/错误隐藏指针。表盘特写保存/恢复 target/distance/azimuth/elevation/fov，旋转仪表时重新对准。
+EquipmentView 读取 reading/range 映射指针，原始零角112°、满刻度40°是资产契约；反向/超量程仅截住机械显示，数字保留真实值。未知/错误保持零位指针并提示测量未确定。表盘特写保存/恢复 target/distance/azimuth/elevation/fov，旋转仪表时重新对准。
 
 ElectricitySession.advance(dt) 在确定功率下积分超额电能；failure_energy 为阈值，burned 为元件状态。烧断后 Topology 不生成灯泡导电支路，Presentation 隐藏灯丝与灯光。移动、开关与降低电压不清除累计，更换才重置，删除清理；无效dt忽略，极大dt能量饱和有限阈值。这是每帧稳态求解加教学故障累计，不是瞬态电路或完整热模型。
 
@@ -69,3 +69,7 @@ Core 不增加电学开关/烧坏概念。Presentation 投影识别闸刀/手柄
 非理想开关仍写入已支持的电气电阻参数；0表示理想A/电源，V的0表示无限输入电阻。ElectricitySession 记忆切回前的正电阻，删除实例同时清除。滑片拾取与拖动使用滑片顶部同一高度平面，并在UI边界吸附0/1，不给物理模型添加假小电阻。
 
 DCSolver 可在场景外调用 LampThermal 做有界稳态电热迭代；迭代私有副本，原额定参数与 revision 不变。Presentation 只消费功率、电阻、估算温度，灯丝材质发光，不生成包围灯丝的黄色球体。电阻铭牌由运行时 TextMesh 显示当前名义参数，变阻器铭牌跟随滑片。
+
+## Phase 4边界
+
+ExperimentDocument通过注入Catalog resolver解码，先完整验证再经LabSession.restore_items与ElectricitySession.restore_data恢复。ClassroomTools管理文件/历史/预设，WireEndpointDrag管理长按提交/取消，CircuitMessages管理诊断文字/优先级。预设即同格式.vlab，不保存预设读数。保留未来学科模块键和未知版本拒绝机制。电路按互不连接的器材网络分区求解，故障网络不抹除其他结果。

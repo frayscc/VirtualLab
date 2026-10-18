@@ -64,10 +64,10 @@ def main():
     junit = ARTIFACTS / 'gut.xml'
     junit.unlink(missing_ok=True)
     run('gut', [godot, '--headless', '--path', str(ROOT), '--script',
-                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=420)
+                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=600)
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
-    if len(cases) < 149 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
+    if len(cases) < 163 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):
         raise RuntimeError('GUT report is incomplete, failed, or skipped')
     electricity_cases = [case for case in cases if '/electricity/' in case.get('classname', '')]
     if len(electricity_cases) < 49 or any(int(case.get('assertions', '0')) < 1 for case in cases):
@@ -91,7 +91,7 @@ def main():
     for suite in ['test_extended_devices.gd', 'test_extended_classroom.gd']:
         if len([case for case in cases if suite in case.get('classname', '')]) < 6:
             raise RuntimeError(f'Extended classroom suite missing: {suite}')
-    for suite, minimum in [('test_equipment_failure.gd', 8), ('test_wire_layout.gd', 2), ('test_performance_interaction.gd', 6)]:
+    for suite, minimum in [('test_experiment_document.gd', 4), ('test_fault_isolation.gd', 4), ('test_phase4_classroom.gd', 5), ('test_equipment_failure.gd', 8), ('test_wire_layout.gd', 3), ('test_performance_interaction.gd', 6)]:
         if len([case for case in cases if suite in case.get('classname', '')]) < minimum:
             raise RuntimeError(f'Performance/fault regression suite missing: {suite}')
     print(f'PASS GUT assertions: {len(cases)} tests')

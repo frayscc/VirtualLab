@@ -9,6 +9,7 @@ signal selection_changed(id: String)
 const TABLE_HALF: Vector2 = Vector2(0.7, 0.6)
 const MAX_EQUIPMENT: int = 40
 var equipment: Dictionary[String, EquipmentState] = {}
+var revision: int = 0
 var selected_id: String = ""
 
 func add_equipment(definition: EquipmentDefinition) -> EquipmentState:
@@ -27,6 +28,7 @@ func add_equipment(definition: EquipmentDefinition) -> EquipmentState:
 			item.position = bounded_position(item, candidate)
 			break
 	equipment[item.id] = item
+	revision += 1
 	equipment_added.emit(item)
 	select(item.id)
 	return item
@@ -40,6 +42,7 @@ func move_equipment(id: String, target: Vector3) -> void:
 		return
 	var item: EquipmentState = equipment[id]
 	item.position = bounded_position(item, target)
+	revision += 1
 	equipment_changed.emit(item)
 
 func rotate_equipment(id: String, radians: float) -> void:
@@ -48,6 +51,7 @@ func rotate_equipment(id: String, radians: float) -> void:
 	var item: EquipmentState = equipment[id]
 	item.yaw = wrapf(item.yaw + radians, -PI, PI)
 	item.position = bounded_position(item, item.position)
+	revision += 1
 	equipment_changed.emit(item)
 
 func remove_equipment(id: String) -> void:
@@ -56,6 +60,7 @@ func remove_equipment(id: String) -> void:
 	equipment.erase(id)
 	if selected_id == id:
 		select("")
+	revision += 1
 	equipment_removed.emit(id)
 
 func reset() -> void:
@@ -81,4 +86,14 @@ func reconfigure_equipment(id: String, definition: EquipmentDefinition) -> void:
 		return
 	item.definition = definition
 	item.position = bounded_position(item, item.position)
+	revision += 1
 	equipment_changed.emit(item)
+
+func restore_items(items: Array[EquipmentState]) -> void:
+	# Caller must validate the complete document before this mutation boundary.
+	reset()
+	for item: EquipmentState in items:
+		equipment[item.id] = item
+		revision += 1
+		equipment_added.emit(item)
+	select("")

@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--godot', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--version', default='v0.3.7')
+    parser.add_argument('--version', default='v0.4.0')
     parser.add_argument('--source-revision', required=True)
     args = parser.parse_args()
     godot = args.godot.resolve()
@@ -56,24 +56,28 @@ def main():
         pe = stream.read(6)
     if pe != b'PE\0\0\x64\x86' or exe.stat().st_size < 1_000_000:
         raise RuntimeError('Export is not a Windows x64 PE executable')
+    pack = output / 'VirtualLab.pck'
+    if not pack.is_file() or pack.stat().st_size < 1_000_000:
+        raise RuntimeError('Missing external resource pack')
     smoke = ROOT / 'tools/export_smoke.gd'
     log = run('windows_pack_smoke', [godot, '--headless', '--path', output,
-                                   '--main-pack', exe, '--script', smoke], output)
+                                   '--main-pack', pack, '--script', smoke], output)
     if 'EXPORT_SMOKE PASS' not in log:
         raise RuntimeError('Exported resource smoke test did not complete')
     native = sys.platform == 'win32'
     if native:
         # Official 4.7.2 release templates disable --path and external --script.
-        # Boot the embedded project directly; inspect its pack separately above.
+        # Boot the adjacent resource pack; inspect its contents separately above.
         run('windows_native_boot', [exe, '--headless',
                                     '--quit-after', '120'], output)
     info = {'version': args.version, 'source_revision': args.source_revision,
-            'godot': version, 'architecture': 'x86_64', 'embedded_pck': True,
+            'godot': version, 'architecture': 'x86_64', 'embedded_pck': False, 'resource_pack': 'VirtualLab.pck',
             'native_windows_headless_verified': native,
             'windows_gui_acceptance': 'pending'}
     archive_path = output / f'VirtualLab-{args.version}-windows-x64.zip'
     with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         archive.write(exe, 'VirtualLab/VirtualLab.exe')
+        archive.write(pack, 'VirtualLab/VirtualLab.pck')
         archive.write(ROOT / 'docs/WINDOWS_PORTABLE_README.txt', 'VirtualLab/使用说明.txt')
         archive.writestr('VirtualLab/build-info.json', json.dumps(info, indent=2) + '\n')
         for source, target in [('licenses/Godot-LICENSE.txt', 'Godot-LICENSE.txt'),
@@ -82,7 +86,7 @@ def main():
                                ('THIRD_PARTY.md', 'THIRD_PARTY.md')]:
             archive.write(ROOT / source, 'VirtualLab/licenses/' + target)
     sums = []
-    for path in [exe, archive_path]:
+    for path in [exe, pack, archive_path]:
         with path.open('rb') as stream:
             sums.append(f'{hashlib.file_digest(stream, "sha256").hexdigest()}  {path.name}')
     (output / 'SHA256SUMS.txt').write_text('\n'.join(sums) + '\n', encoding='utf-8')

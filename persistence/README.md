@@ -1,2 +1,7 @@
 # Persistence
-Phase 4 的版本化 JSON 与格式迁移边界，尚未实现。稳定实例 ID 已在 Core 建立；当前实验状态仅存在内存，关闭程序会丢失。
+
+ExperimentDocument实现schema_version=1的电学.vlab JSON保存与验证：完整解码成功后才恢复场景，损坏文件不清空实验；临时写入、flush和前版.bak避免直接截断原文件。Catalog resolver由组合层注入，不反序列化任意Resource或脚本。
+
+ExperimentHistory记录已完成的编辑快照，最多60步。ClassroomTools负责文件对话框、历史和课堂预设UI，Core提供restore_items边界，电学适配器独立恢复CircuitData和故障累计值。
+
+格式、用户提交经典实验流程、范围与验收见docs/PHASE4_ACCEPTANCE.md。
