@@ -161,6 +161,10 @@ func _sync_wires() -> void:
 			add_child(view)
 			view.set_feedback(false, false)
 			wires[id] = view
+	# Existing views must follow changed endpoints as well as newly created wires.
+	for id: String in wires:
+		wires[id].from_terminal = electricity.circuit.wires[id]["from"]
+		wires[id].to_terminal = electricity.circuit.wires[id]["to"]
 	update_wire_endpoints()
 
 func update_wire_endpoints() -> void:
@@ -418,7 +422,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			for id: String in wires:
 				wires[id].set_feedback(id == selected_wire, id == hovered_wire)
 			if not hovered_terminal.is_empty():
-				connection_hint.emit("%s · 点击连接" % terminal_caption(hovered_terminal))
+				connection_hint.emit("%s · 拖动或点击改接所选导线" % terminal_caption(hovered_terminal) if not endpoint_drag.hit(self, pointer).is_empty() else "%s · 点击连接" % terminal_caption(hovered_terminal))
 			var hovered: String = pick_equipment(pointer)
 			for id: String in views:
 				views[id].set_hovered(id == hovered)
@@ -484,6 +488,13 @@ func pick_slider(id: String, screen: Vector2, touch: bool = false) -> bool:
 	return false
 
 func _begin_primary(screen: Vector2, touch: bool) -> void:
+	if endpoint_drag.active and endpoint_drag.awaiting_target:
+		primary_active = true
+		primary_touch = touch
+		pointer = screen
+		pointer_moved = false
+		press_position = screen
+		return
 	_end_primary(false)
 	primary_active = true
 	primary_touch = touch
@@ -563,7 +574,9 @@ func flush_slider_change() -> void:
 			electricity.set_parameter(id, "position", queued_fraction)
 
 func _end_primary(commit: bool) -> void:
-	var reconnected: bool = endpoint_drag.finish(self, commit)
+	var reconnected: bool = false
+	if primary_active or not commit:
+		reconnected = endpoint_drag.finish(self, commit)
 	if reconnected:
 		pressed_terminal = ""
 	flush_slider_change()

@@ -1,48 +1,34 @@
 class_name WireEndpointDrag
 extends RefCounted
-## Long press arms an endpoint; actual circuit mutation happens once, on valid drop.
-const HOLD: float = 0.45
+## Selected wire endpoints support immediate drag or click-then-click reconnection.
+var awaiting_target: bool = false
 var candidate: String = ""
 var endpoint: String = ""
-var elapsed: float = 0.0
 var active: bool = false
 var origin: Vector2
 
+func hit(world: LabWorld, screen: Vector2, touch: bool = false) -> String:
+	# Only the explicitly selected wire can be edited. Other posts create wires.
+	if not world.wires.has(world.selected_wire) or not world.pending_terminal.is_empty():
+		return ""
+	var terminal: String = world.pick_terminal(screen, touch)
+	var row: Dictionary = world.electricity.circuit.wires[world.selected_wire]
+	for end: String in ["from", "to"]:
+		if row[end] == terminal:
+			return end
+	return ""
+
 func begin(world: LabWorld, screen: Vector2, touch: bool) -> bool:
-	if not world.pending_terminal.is_empty():
+	endpoint = hit(world, screen, touch)
+	if endpoint.is_empty():
 		return false
-	var best: float = 20.0 if touch else 12.0
-	var ids: Array = world.wires.keys()
-	ids.sort()
-	if ids.has(world.selected_wire):
-		ids.erase(world.selected_wire)
-		ids.push_front(world.selected_wire)
-	for id: String in ids:
-		var points: PackedVector3Array = world.wires[id].points
-		for end: String in ["from", "to"]:
-			var start: int = 0 if end == "from" else points.size() - 1
-			var step: int = 1 if end == "from" else -1
-			var a: Vector2 = world.rig.camera.unproject_position(points[start])
-			var b: Vector2 = world.rig.camera.unproject_position(points[start + step * 3])
-			if world.rig.camera.is_position_behind(points[start]):
-				continue
-			var distance: float = Geometry2D.get_closest_point_to_segment(screen, a, b).distance_to(screen)
-			if distance < best:
-				best = distance
-				candidate = id
-				endpoint = end
-	if candidate.is_empty():
-		return false
+	candidate = world.selected_wire
 	origin = screen
-	elapsed = 0.0
-	world.connection_hint.emit("短按接线；长按线头后拖动改接，松手确认。")
+	world.connection_hint.emit("拖动线头，或点击线头后再点新接线柱。")
 	return true
 
-func advance(world: LabWorld, delta: float) -> void:
+func activate(world: LabWorld) -> void:
 	if candidate.is_empty() or active or not world.primary_active:
-		return
-	elapsed += delta
-	if elapsed < HOLD:
 		return
 	if not world.electricity.circuit.wires.has(candidate):
 		cancel(world)
@@ -59,17 +45,15 @@ func advance(world: LabWorld, delta: float) -> void:
 	world._update_terminal_feedback()
 	world._update_connection_preview()
 	world.render_revision += 1
-	world.connection_hint.emit("拖到新接线柱松手；落空、Esc或双指取消会恢复原线。")
+	world.connection_hint.emit("拖到新柱松手，或再点击新柱；落空、Esc或双指取消恢复。")
 
 func move(world: LabWorld, screen: Vector2) -> bool:
 	if candidate.is_empty():
 		return false
 	if not active:
-		if screen.distance_to(origin) > (12.0 if world.primary_touch else 6.0):
-			# Moving before the hold threshold must never move/delete the equipment.
-			world.pointer_moved = true
-			elapsed = -1000.0
-		return true
+		if screen.distance_to(origin) <= (10.0 if world.primary_touch else 4.0):
+			return true
+		activate(world)
 	world.pointer_moved = true
 	world.hovered_terminal = world.pick_terminal(screen, world.primary_touch)
 	world._update_terminal_feedback()
@@ -78,7 +62,16 @@ func move(world: LabWorld, screen: Vector2) -> bool:
 	return true
 
 func finish(world: LabWorld, commit: bool) -> bool:
+	if not candidate.is_empty() and not active and commit:
+		activate(world)
+		if world.pointer.distance_to(origin) <= (10.0 if world.primary_touch else 4.0):
+			awaiting_target = true
+			return true
+		world.pointer_moved = true
 	var handled: bool = active
+	# Release coordinates are authoritative; the final motion may be coalesced.
+	if active and commit:
+		world.hovered_terminal = world.pick_terminal(world.pointer, world.primary_touch)
 	if active and commit and not world.hovered_terminal.is_empty():
 		var changed: bool = world.electricity.reconnect_wire(candidate, endpoint, world.hovered_terminal)
 		world.connection_hint.emit("线头已改接。" if changed else "无法连接，已恢复原线。")
@@ -101,4 +94,4 @@ func cancel(world: LabWorld) -> void:
 	candidate = ""
 	endpoint = ""
 	active = false
-	elapsed = 0.0
+	awaiting_target = false

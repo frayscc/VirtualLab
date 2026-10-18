@@ -174,7 +174,7 @@ func build_ui() -> void:
 	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_container.custom_minimum_size = Vector2(340, 300)
 	centre.add_child(viewport_container)
-	var guide: Label = label("点柱接线 · 长按线头改接 · 拖器材摆放 · 拖闸刀开合", 16)
+	var guide: Label = label("点柱接线 · 选线后点端点改接（也可拖动） · 拖器材摆放 · 拖闸刀开合", 16)
 	guide.name = "OperationGuide"
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	viewport_container.add_child(guide)
@@ -475,9 +475,33 @@ func _input(event: InputEvent) -> void:
 	if world != null and event is InputEventMouseButton:
 		var button_event: InputEventMouseButton = event
 		if not button_event.pressed and button_event.device != InputEvent.DEVICE_ID_EMULATION:
-			world.cancel_interaction.call_deferred(button_event.button_index)
+			_release_pointer.call_deferred(button_event.position, button_event.button_index)
 	if world != null and event is InputEventScreenTouch and not event.pressed:
-		world.cancel_touch.call_deferred(event.index)
+		_release_touch.call_deferred(event.position, event.index, event.canceled)
+
+func _workspace_point(at: Vector2) -> Vector2:
+	return (at - viewport_container.global_position) * Vector2(subviewport.size) / viewport_container.size
+
+func _release_pointer(at: Vector2, button_index: int) -> void:
+	# The root also receives releases swallowed by GUI controls. Commit only inside
+	# the workspace, otherwise retain the established cancellation fallback.
+	if button_index == MOUSE_BUTTON_LEFT and world.primary_active and not world.endpoint_drag.candidate.is_empty() and viewport_container.get_global_rect().has_point(at):
+		world.pointer = _workspace_point(at)
+		world._end_primary(true)
+	elif not (button_index == MOUSE_BUTTON_LEFT and not world.primary_active and world.endpoint_drag.awaiting_target):
+		world.cancel_interaction(button_index)
+
+func _release_touch(at: Vector2, index: int, canceled: bool) -> void:
+	if world.touches.has(index) and world.primary_active and not world.endpoint_drag.candidate.is_empty() and viewport_container.get_global_rect().has_point(at) and not canceled:
+		var event: InputEventScreenTouch = InputEventScreenTouch.new()
+		event.index = index
+		event.position = _workspace_point(at)
+		world._touch_button(event)
+	else:
+		world.cancel_touch(index)
+
+func _update_endpoint_cursor() -> void:
+	viewport_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not world.reading_mode and (world.endpoint_drag.active or not world.endpoint_drag.hit(world, world.pointer).is_empty()) else Control.CURSOR_ARROW
 
 func _on_interaction_finished() -> void:
 	if world.selected_wire.is_empty():
@@ -536,7 +560,7 @@ func _change_cell_count(index: int) -> void:
 	session.reconfigure_equipment(session.selected_id, EquipmentCatalog.supply_definition(index + 1))
 
 func _process(_delta: float) -> void:
-	world.endpoint_drag.advance(world, _delta)
+	_update_endpoint_cursor()
 	world.flush_slider_change()
 	electricity.flush()
 	electricity.advance(_delta)
@@ -677,7 +701,7 @@ func _number(value: Variant) -> String:
 func _on_result(result: CircuitResult) -> void:
 	_refresh_electrical(session.selected_id)
 	counter.text = "%d 件 · %d 条线" % [session.equipment.size(), electricity.circuit.wires.size()]
-	status.text = "点接线柱连接 · 长按线头拖动改接 · 拖闸刀开合"
+	status.text = "点接线柱连接 · 选线后拖线头改接 · 拖闸刀开合"
 	fault_id = ""
 	fault_focus.visible = false
 	var rows: Array[Dictionary] = CircuitMessages.sorted_diagnostics(result)
