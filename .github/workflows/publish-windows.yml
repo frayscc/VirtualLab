@@ -8,7 +8,7 @@ on:
       tag:
         description: Existing tag matching the build source commit
         required: true
-        default: 'v0.4.0'
+        default: 'v0.4.1'
 permissions:
   contents: write
   actions: read
@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          VirtualLab v0.4.0 — Phase 4 Windows x64 课堂试用版，Godot 4.7.2 Compatibility。
+          VirtualLab — Phase 4 Windows x64 课堂试用版，Godot 4.7.2 Compatibility。
 
           请下载完整ZIP，解压后保持VirtualLab.exe与VirtualLab.pck在同一目录，再双击EXE。无需Godot或Python，完全离线。资源包与EXE分别提供SHA256；请成套更新匹配版本，不要只下载EXE。
 
