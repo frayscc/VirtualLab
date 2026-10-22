@@ -55,11 +55,16 @@ def main():
     print(version)
     run('import', [godot, '--headless', '--path', str(ROOT), '--editor', '--import', '--quit'])
     run('lint', [sys.executable, str(SKILL / 'scripts/debug/lint_project.py'), str(ROOT)], True)
+    run('release_package_validation', [sys.executable, '-m', 'unittest', 'discover',
+                                       '-s', 'tools/tests', '-p', 'test_publish_windows.py'])
     validator = [sys.executable, str(SKILL / 'scripts/debug/validate_project.py'), str(ROOT),
                  '--godot-bin', godot, '--warnings-as-errors']
-    # GUT's editor-loader template is resolved by its own loader, not by scene.instantiate().
-    # Compile/load every dependency; fully instantiate all first-party production scenes.
-    run('validate_all', validator + ['--no-instantiate'], True)
+    # GUT internals have lazy/static initialization dependencies; loading every
+    # vendor file separately is not a valid plugin entry point on Linux.
+    # Compile all production code/resources; GUT itself is loaded by its CLI.
+    for folder in ['core', 'electricity', 'presentation', 'persistence', 'assets', 'tools']:
+        run('validate_' + folder, validator + ['--project-subpath', 'res://' + folder,
+                                              '--no-instantiate'], True)
     run('validate_scenes', validator + ['--project-subpath', 'res://scenes'], True)
     junit = ARTIFACTS / 'gut.xml'
     junit.unlink(missing_ok=True)

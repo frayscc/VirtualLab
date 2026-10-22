@@ -24,3 +24,5 @@
 本轮可见Compatibility窗口已实际渲染表盘和6 Ω铭牌截图。系统UI自动化仍定位到旧VirtualLab窗口，无法可靠完成新版真实鼠标/触屏实测；自动事件回归不能代替该人工验收。
 
 本机实际运行 `python3 tools/verify.py --godot .tools/bin/godot`：176项GUT / 7499条断言通过，导入、lint、全资源解析、场景检查、电路示例、音效与运行烟测通过。可见渲染截图：`artifacts/readability-native.png`、`artifacts/resistor-six-ohm-native.png`、实际3840×2160渲染`artifacts/readability-4k.png`。三表避让和指引区域保护已补充回归。
+
+发布通道维护：Linux上不单独加载GUT内部延迟初始化脚本；生产目录逐一解析，GUT通过其CLI执行。Actions缓存额度满时，Windows工作流可选`publish_release=true`，在校验SHA256、ZIP/独立文件一致性、原生启动标记、精确源码提交和GUT结果后直传Release；验证日志另存Release附件。不删除历史附件。发布校验器有6项独立回归。

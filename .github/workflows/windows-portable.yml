@@ -6,8 +6,12 @@ on:
         description: Release version
         required: true
         default: 'v0.4.3'
+      publish_release:
+        description: Publish verified package directly to Release (avoids Actions storage quota)
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write
 env:
   PYTHONUTF8: '1'
   BUILD_VERSION: ${{ inputs.version }}
@@ -35,13 +39,19 @@ jobs:
         run: python tools/verify.py --godot "$env:RUNNER_TEMP/godot/Godot_v4.7.2-stable_win64_console.exe"
       - name: Export and run actual Windows executable
         run: python tools/export_windows.py --godot "$env:RUNNER_TEMP/godot/Godot_v4.7.2-stable_win64_console.exe" --output "$env:RUNNER_TEMP/portable" --source-revision "${{ github.sha }}" --version "$env:BUILD_VERSION"
+      - name: Publish verified release directly
+        if: inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/publish_windows.py --folder "$env:RUNNER_TEMP/portable" --reports artifacts --version "$env:BUILD_VERSION" --source-revision "${{ github.sha }}"
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.publish_release }}
         with:
           name: VirtualLab-windows-x64
           path: ${{ runner.temp }}/portable/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && !inputs.publish_release }}
         with:
           name: windows-verification
           path: artifacts/

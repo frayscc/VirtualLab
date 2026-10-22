@@ -28,8 +28,10 @@ jobs:
           chmod +x "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
       - name: Import, compile, test, and boot
         run: python tools/verify.py --godot "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
-      - uses: actions/upload-artifact@v4
+      - name: Upload optional diagnostic logs
+        uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: virtuallab-verification
           path: artifacts/
