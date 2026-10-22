@@ -38,6 +38,14 @@ func _run() -> void:
 	valid = valid and lab.world.views[items.galvanometer.id].meter_pivot != null
 	lab.session.select(items.ammeter.id)
 	valid = valid and not lab.measurement.visible and not lab.show_readings.button_pressed
+	lab.show_meter_dial.button_pressed = true
+	lab.meter_readouts.refresh()
+	valid = valid and lab.meter_readouts.readouts.has(items.ammeter.id)
+	if lab.meter_readouts.readouts.has(items.ammeter.id):
+		valid = valid and lab.meter_readouts.readouts[items.ammeter.id].dial != null
+	valid = valid and session.set_parameter(items.resistor.id, "resistance", 6.0)
+	valid = valid and lab.world.views[items.resistor.id].nameplate.text.contains("6 Ω")
+	valid = valid and session.set_parameter(items.resistor.id, "resistance", 10.0)
 	var bulb: EquipmentView = lab.world.views[items.bulb.id]
 	bulb.set_burned(true)
 	valid = valid and bulb.burn_effect.audio.stream.get_length() > 0.0

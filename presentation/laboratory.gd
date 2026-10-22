@@ -15,6 +15,8 @@ var read_button: Button
 var return_reading: Button
 var show_readings: CheckButton
 var motor_stall: CheckButton
+var meter_readouts: MeterReadoutLayer
+var show_meter_dial: CheckButton
 var meter_measurement: Label
 var slider_controls: VBoxContainer
 var slider_resistances: Label
@@ -174,14 +176,14 @@ func build_ui() -> void:
 	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_container.custom_minimum_size = Vector2(340, 300)
 	centre.add_child(viewport_container)
-	var guide: Label = label("点柱接线 · 选线后点端点改接（也可拖动） · 拖器材摆放 · 拖闸刀开合", 16)
+	var guide: Label = label("键鼠：右键转视角 · 滚轮缩放 · 中键平移 · R 旋转 · Esc 取消\n触屏：单指拖器材 · 空白处单指转视角 · 双指平移/缩放\n接线：点两柱新增 · 先选导线，再点/拖端点改接\n操作：拖闸刀开合 · 拖滑片调阻 · 选器材后左右旋转", 15)
 	guide.name = "OperationGuide"
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	viewport_container.add_child(guide)
 	guide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	guide.offset_left = 10
 	guide.offset_right = -10
-	guide.offset_top = -28
+	guide.offset_top = -100
 	guide.offset_bottom = -4
 	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	guide.add_theme_color_override("font_outline_color", Color("101f2a"))
@@ -198,6 +200,10 @@ func build_ui() -> void:
 	world.name = "World"
 	subviewport.add_child(world)
 	world.bind_session(session)
+	meter_readouts = MeterReadoutLayer.new()
+	meter_readouts.name = "MeterReadouts"
+	meter_readouts.world = world
+	viewport_container.add_child(meter_readouts)
 	get_window().focus_exited.connect(world.cancel_interaction)
 	var inspector: VBoxContainer = panel(workspace, 260)
 	inspector_panel = workspace.get_child(workspace.get_child_count() - 1)
@@ -282,6 +288,14 @@ func build_ui() -> void:
 	meter_measurement = label("", 18)
 	meter_measurement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	electrical_controls.add_child(meter_measurement)
+	show_meter_dial = CheckButton.new()
+	show_meter_dial.name = "ShowFloatingDial"
+	show_meter_dial.text = "显示悬浮放大表盘"
+	show_meter_dial.custom_minimum_size.y = 44
+	show_meter_dial.focus_mode = Control.FOCUS_NONE
+	show_meter_dial.tooltip_text = "显示在这只电表上方，与实物指针同步；不直接给出数值。"
+	show_meter_dial.toggled.connect(_change_meter_dial)
+	electrical_controls.add_child(show_meter_dial)
 	read_button = button(electrical_controls, "表盘读数特写", _enter_reading, "ReadMeter")
 	thermal_check = CheckButton.new()
 	thermal_check.name = "TemperatureDependent"
@@ -600,6 +614,9 @@ func _delete_wire() -> void:
 func _toggle_selected_switch() -> void:
 	electricity.toggle_switch(session.selected_id)
 
+func _change_meter_dial(enabled: bool) -> void:
+	meter_readouts.set_enabled(session.selected_id, enabled)
+
 func _change_parameter(value: float) -> void:
 	if not parameter_key.is_empty():
 		electricity.set_parameter(session.selected_id, parameter_key, value)
@@ -616,6 +633,8 @@ func _refresh_electrical(id: String) -> void:
 	var component: CircuitComponent = electricity.circuit.components[id]
 	var is_switch: bool = component.kind in ["switch", "spdt"]
 	var is_meter: bool = component.kind in ["ammeter", "voltmeter", "galvanometer"]
+	show_meter_dial.visible = is_meter
+	show_meter_dial.set_pressed_no_signal(meter_readouts.readouts.has(id))
 	show_readings.visible = is_meter
 	measurement.visible = not is_meter or show_readings.button_pressed
 	motor_stall.visible = component.kind == "motor"

@@ -8,7 +8,7 @@ on:
       tag:
         description: Existing tag matching the build source commit
         required: true
-        default: 'v0.4.1'
+        default: 'v0.4.3'
 permissions:
   contents: write
   actions: read
@@ -78,6 +78,8 @@ jobs:
           VirtualLab — Phase 4 Windows x64 课堂试用版，Godot 4.7.2 Compatibility。
 
           请下载完整ZIP，解压后保持VirtualLab.exe与VirtualLab.pck在同一目录，再双击EXE。无需Godot或Python，完全离线。资源包与EXE分别提供SHA256；请成套更新匹配版本，不要只下载EXE。
+
+          v0.4.3：定值电阻铭牌支持6Ω、6.3Ω等自定义值；三类电表可独立显示悬浮放大表盘，复用原刻度并同步实际指针惯性；左下角新增键鼠和触屏操作指引。
 
           新增带版本号的.vlab/JSON保存和读取，恢复器材位置/朝向/电气参数/损坏状态/导线与普通视角。保存保留上次备份；无效文件不替换当前实验。支持撤销重做、串联/并联/欧姆定律课堂预设及未保存退出提示。
 

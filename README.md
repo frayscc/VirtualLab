@@ -76,3 +76,7 @@ Windows：`py tools/verify.py --godot C:\Tools\Godot_v4.7.2-stable_win64.exe`。
 渲染省电、导线张力、闸刀磁吸及故障更换说明与人工验收见 [docs/PERFORMANCE_AND_FAULTS.md](docs/PERFORMANCE_AND_FAULTS.md)。
 
 顶部保存/另存为/打开管理.vlab实验；Ctrl/Cmd+S保存，O打开，Z撤销，Y重做。你可以把保存文件及名称说明交给开发者，直接纳入同格式的内置课堂预设。
+
+### 表盘与操作指引
+
+选中电流表、电压表或灵敏电流计，在右侧打开“显示悬浮放大表盘”，即可在该器材上方看刻度和指针；每只表单独开关，默认关闭，参考数字读数仍由原开关控制。左下角常显键鼠和触屏指引。定值电阻右侧参数支持自定义阻值（如6 Ω、6.3 Ω），顶面铭牌显示实际值。验收见[读数与操作优化](docs/READABILITY_ACCEPTANCE.md)。

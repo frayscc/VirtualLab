@@ -34,7 +34,7 @@ var hazard_label: Label3D
 var heat_surfaces: Array[StandardMaterial3D] = []
 var cell_captions: Array[Label3D] = []
 var supply_caption: Label3D
-var nameplate: TextMesh
+var nameplate: Label3D
 
 func setup(item: EquipmentState) -> void:
 	state = item
@@ -222,9 +222,10 @@ func _prepare_materials(root: Node3D) -> void:
 
 func _build_nameplate() -> void:
 	var rheostat: bool = state.definition.kind == &"rheostat"
-	var baked: Node3D = model.find_child("*__" + ("rheostat_label" if rheostat else "resistor_label"), true, false) as Node3D
-	if baked != null:
-		baked.visible = false
+	# Mesh names describe geometry, not its material/texture name.
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		if node.name.ends_with("__ResistanceLabel") or node.name.ends_with("__resistor_label") or node.name.ends_with("__rheostat_label"):
+			(node as Node3D).visible = false
 	var mount: Node3D = slider if rheostat else self
 	var plate: MeshInstance3D = MeshInstance3D.new()
 	var quad: QuadMesh = QuadMesh.new()
@@ -234,18 +235,19 @@ func _build_nameplate() -> void:
 	mount.add_child(plate)
 	plate.position = Vector3(0, 0.0069, 0) if rheostat else Vector3(0, 0.015, 0.0181)
 	plate.rotation.x = -PI / 2.0 if rheostat else 0.0
-	nameplate = TextMesh.new()
+	nameplate = Label3D.new()
+	nameplate.name = "LiveNameplate"
 	nameplate.font = load("res://assets/fonts/NotoSansSC.ttf")
 	nameplate.font_size = 48
-	nameplate.pixel_size = 0.000045
-	nameplate.depth = 0.0
-	nameplate.curve_step = 0.2
-	var print_mesh: MeshInstance3D = MeshInstance3D.new()
-	print_mesh.name = "LiveNameplate"
-	print_mesh.mesh = nameplate
-	print_mesh.material_override = LabGeometry.material(Color("202525"))
-	plate.add_child(print_mesh)
-	print_mesh.position.z = 0.00008
+	nameplate.pixel_size = 0.000045 if rheostat else 0.00010
+	nameplate.modulate = Color("202525")
+	nameplate.outline_size = 0
+	plate.add_child(nameplate)
+	nameplate.position.z = 0.0002
+	# Keep the edited value readable from the normal elevated classroom view.
+	if not rheostat:
+		plate.position = Vector3(0, 0.0185, 0.012)
+		plate.rotation.x = -PI / 2.0
 	set_nameplate(20.0 if rheostat else 10.0)
 
 func set_nameplate(resistance: float) -> void:
