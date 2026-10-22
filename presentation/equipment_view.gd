@@ -448,3 +448,9 @@ static func bell_arm_angle(displacement: float) -> float:
 	# Mechanical stop: hammer centre remains x >= 35.5 mm; gong radius is 32 mm.
 	# The 3 mm hammer and 1 mm elbow/stem therefore never enter the gong mesh.
 	return -0.117 * clampf(displacement / 0.72, 0.0, 1.0)
+
+func _exit_tree() -> void:
+	# Release all overlapping gong voices before removing the player and its stream.
+	if is_instance_valid(bell_audio):
+		bell_audio.stop()
+		bell_audio.stream = null
