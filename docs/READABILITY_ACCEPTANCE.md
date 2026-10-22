@@ -23,4 +23,4 @@
 
 本轮可见Compatibility窗口已实际渲染表盘和6 Ω铭牌截图。系统UI自动化仍定位到旧VirtualLab窗口，无法可靠完成新版真实鼠标/触屏实测；自动事件回归不能代替该人工验收。
 
-本机实际运行 `python3 tools/verify.py --godot .tools/bin/godot`：175项GUT / 7484条断言通过，导入、lint、全资源解析、场景检查、电路示例、音效与运行烟测通过。可见渲染截图：`artifacts/readability-native.png`、`artifacts/resistor-six-ohm-native.png`。
+本机实际运行 `python3 tools/verify.py --godot .tools/bin/godot`：176项GUT / 7499条断言通过，导入、lint、全资源解析、场景检查、电路示例、音效与运行烟测通过。可见渲染截图：`artifacts/readability-native.png`、`artifacts/resistor-six-ohm-native.png`、实际3840×2160渲染`artifacts/readability-4k.png`。三表避让和指引区域保护已补充回归。

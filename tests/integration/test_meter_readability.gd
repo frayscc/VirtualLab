@@ -121,3 +121,20 @@ func test_actual_root_mouse_route_toggles_selected_meter_overlay() -> void:
 	assert_true(lab.show_meter_dial.button_pressed)
 	assert_true(lab.meter_readouts.readouts.has(item.id))
 	assert_false(lab.show_readings.button_pressed, "enlarging a dial never reveals a numerical answer")
+
+func test_three_enlarged_dials_never_cover_each_other_or_the_instructions() -> void:
+	for kind: StringName in [&"ammeter", &"voltmeter", &"galvanometer"]:
+		var item: EquipmentState = _meter(kind)
+		lab.meter_readouts.set_enabled(item.id, true)
+	await wait_process_frames(3)
+	lab.meter_readouts.refresh()
+	var boxes: Array[Rect2] = []
+	for readout: MeterReadout in lab.meter_readouts.readouts.values():
+		var box: Rect2 = Rect2(readout.position, readout.size)
+		assert_gte(box.position.x, 0.0)
+		assert_gte(box.position.y, 0.0)
+		assert_lte(box.end.x, lab.meter_readouts.size.x)
+		assert_lte(box.end.y, lab.meter_readouts.size.y - 100)
+		for previous: Rect2 in boxes:
+			assert_false(previous.intersects(box))
+		boxes.append(box)
