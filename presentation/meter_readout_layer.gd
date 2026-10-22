@@ -1,65 +1,57 @@
 class_name MeterReadoutLayer
-extends Control
-## Optional per-instrument dial overlays, anchored above the actual equipment.
+extends ScrollContainer
+## Fixed reading column immediately left of the inspector. Keep legible cards and scroll.
 var world: LabWorld
 var readouts: Dictionary[String, MeterReadout] = {}
+var stack: VBoxContainer
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	custom_minimum_size.x = 320
+	stack = VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack.add_theme_constant_override("separation", 8)
+	add_child(stack)
+	visible = false
 
 func _process(_delta: float) -> void:
-	# This sibling runs after the SubViewport world advances its needle springs.
 	refresh()
 
 func set_enabled(id: String, enabled: bool) -> void:
 	if readouts.has(id):
+		readouts[id].hide()
 		readouts[id].queue_free()
 		readouts.erase(id)
 	if enabled and world.views.has(id) and world.views[id].meter_pivot != null:
 		var readout: MeterReadout = MeterReadout.new()
 		readout.setup(world.views[id])
-		add_child(readout)
+		stack.add_child(readout)
 		readouts[id] = readout
 
 func refresh() -> void:
-	if size.x < 16 or size.y < 120:
-		return
-	var entries: Array[Dictionary] = []
-	var side: float = minf(clampf(size.y * 0.45, 280.0, 640.0), minf(size.x - 8.0, size.y - 108.0))
-	var overlapping: bool = false
 	for id: String in readouts.keys():
-		var readout: MeterReadout = readouts[id]
 		if not world.views.has(id) or world.views[id].meter_pivot == null:
 			set_enabled(id, false)
+	visible = not readouts.is_empty() and not world.reading_mode
+	if not visible:
+		return
+	var preferred: float = minf(clampf(get_parent_control().size.y * 0.45, 280.0, 640.0), maxf(220, get_parent_control().size.x - 360))
+	custom_minimum_size.x = preferred
+	var order: int = 0
+	# Session order is the same order used for A1/A2/V1/V2 and for saved equipment.
+	for id: String in world.session.equipment:
+		if not readouts.has(id):
 			continue
+		var readout: MeterReadout = readouts[id]
 		if world.views[id] != readout.equipment:
 			readout.setup(world.views[id])
-		var at: Vector3 = readout.equipment.global_position + Vector3(0, readout.equipment.state.definition.height + 0.012, 0)
-		readout.visible = not world.reading_mode and not world.rig.camera.is_position_behind(at)
-		if not readout.visible:
-			continue
+		stack.move_child(readout, order)
+		order += 1
 		readout.sync_needle()
-		var projected: Vector2 = world.rig.camera.unproject_position(at) * size / Vector2(world.get_viewport().size)
-		var point: Vector2 = projected - Vector2(side / 2, side + 8)
-		point = point.clamp(Vector2(4, 4), (size - Vector2(side + 4, side + 108)).max(Vector2(4, 4)))
-		for entry: Dictionary in entries:
-			overlapping = overlapping or Rect2(entry.point, Vector2.ONE * side).grow(4).intersects(Rect2(point, Vector2.ONE * side))
-		entries.append({"readout": readout, "point": point, "x": projected.x})
-	if overlapping:
-		# Repack the entire set, so moving the third dial cannot cover the first.
-		# Use only the space above the permanent lower-left instructions.
-		var available: Vector2 = size - Vector2(8, 108)
-		var columns: int = mini(entries.size(), maxi(1, ceili(sqrt(entries.size() * available.x / available.y))))
-		var rows: int = ceili(float(entries.size()) / columns)
-		side = minf(side, minf((available.x - (columns - 1) * 8) / columns, (available.y - (rows - 1) * 8) / rows))
-		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.x < b.x)
-		var left: float = (size.x - (columns * side + (columns - 1) * 8)) / 2
-		for index: int in entries.size():
-			entries[index].point = Vector2(left + (index % columns) * (side + 8), 4 + floorf(float(index) / columns) * (side + 8))
-	for entry: Dictionary in entries:
-		var readout: MeterReadout = entry.readout
-		if readout.size != Vector2.ONE * side:
-			readout.size = Vector2.ONE * side
+		var width: float = maxf(2, floorf((preferred - get_v_scroll_bar().size.x) / 2) * 2)
+		var dimensions: Vector2 = Vector2(width, width / 2)
+		if readout.custom_minimum_size != dimensions:
+			readout.custom_minimum_size = dimensions
 			readout.queue_redraw()
-		readout.position = entry.point

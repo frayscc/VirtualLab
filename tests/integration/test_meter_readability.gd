@@ -60,7 +60,7 @@ func test_floating_dial_is_opt_in_per_meter_and_uses_the_animated_needle() -> vo
 		var angle: float = deg_to_rad(60.0 if kind == &"galvanometer" else 76.0)
 		var difference: Vector2 = points[1] - points[0]
 		assert_almost_eq(difference.x / overlay.size.x, cos(angle) * 0.041 / 0.086, 1e-6)
-		assert_almost_eq(difference.y / overlay.size.y, -sin(angle) * 0.041 / 0.077, 1e-6)
+		assert_almost_eq(difference.y / overlay.size.y, -2 * sin(angle) * 0.041 / 0.077, 1e-6)
 		assert_eq(overlay.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 		lab.show_meter_dial.button_pressed = false
 		assert_false(lab.meter_readouts.readouts.has(item.id))
@@ -70,7 +70,7 @@ func test_overlay_cleanup_and_reading_closeup_do_not_leave_stale_dials() -> void
 	lab.meter_readouts.set_enabled(item.id, true)
 	lab.world.reading_mode = true
 	lab.meter_readouts.refresh()
-	assert_false(lab.meter_readouts.readouts[item.id].visible)
+	assert_false(lab.meter_readouts.readouts[item.id].is_visible_in_tree())
 	lab.world.reading_mode = false
 	lab.session.remove_equipment(item.id)
 	lab.meter_readouts.refresh()
@@ -122,19 +122,62 @@ func test_actual_root_mouse_route_toggles_selected_meter_overlay() -> void:
 	assert_true(lab.meter_readouts.readouts.has(item.id))
 	assert_false(lab.show_readings.button_pressed, "enlarging a dial never reveals a numerical answer")
 
-func test_three_enlarged_dials_never_cover_each_other_or_the_instructions() -> void:
+func test_three_docked_dials_have_two_to_one_shape_and_preserve_instruction_space() -> void:
 	for kind: StringName in [&"ammeter", &"voltmeter", &"galvanometer"]:
 		var item: EquipmentState = _meter(kind)
 		lab.meter_readouts.set_enabled(item.id, true)
-	await wait_process_frames(3)
-	lab.meter_readouts.refresh()
+	await wait_process_frames(5)
 	var boxes: Array[Rect2] = []
 	for readout: MeterReadout in lab.meter_readouts.readouts.values():
-		var box: Rect2 = Rect2(readout.position, readout.size)
-		assert_gte(box.position.x, 0.0)
-		assert_gte(box.position.y, 0.0)
-		assert_lte(box.end.x, lab.meter_readouts.size.x)
-		assert_lte(box.end.y, lab.meter_readouts.size.y - 100)
+		var box: Rect2 = readout.get_global_rect()
+		assert_almost_eq(readout.size.x / readout.size.y, 2.0, 1e-6)
+		assert_gte(box.position.x, lab.viewport_container.get_global_rect().end.x)
 		for previous: Rect2 in boxes:
 			assert_false(previous.intersects(box))
 		boxes.append(box)
+
+func test_same_type_numbers_match_physical_and_docked_faces_after_save_and_delete() -> void:
+	var first: EquipmentState = _meter(&"ammeter")
+	var voltage: EquipmentState = _meter(&"voltmeter")
+	var second: EquipmentState = _meter(&"ammeter")
+	var voltage_two: EquipmentState = _meter(&"voltmeter")
+	for row: Array in [[first.id, "A1"], [second.id, "A2"], [voltage.id, "V1"], [voltage_two.id, "V2"]]:
+		var view: EquipmentView = lab.world.views[row[0]]
+		assert_eq(view.meter_code, row[1])
+		assert_eq(view.meter_unit_label.text, row[1])
+		lab.meter_readouts.set_enabled(row[0], true)
+		assert_eq(lab.meter_readouts.readouts[row[0]].meter_code, row[1])
+		var face: MeshInstance3D = view.meter_unit_label.get_parent()
+		assert_eq(face.material_override.albedo_texture, lab.meter_readouts.readouts[row[0]].dial)
+	var path: String = "user://meter-number-regression.vlab"
+	lab.classroom.save_path(path)
+	assert_true(lab.classroom.load_path(path))
+	await wait_process_frames(3)
+	assert_eq(lab.world.views[second.id].meter_unit_label.text, "A2")
+	assert_eq(lab.meter_readouts.readouts[second.id].meter_code, "A2")
+	lab.session.remove_equipment(first.id)
+	await wait_process_frames(2)
+	assert_eq(lab.world.views[second.id].meter_unit_label.text, "A1")
+	assert_eq(lab.meter_readouts.readouts[second.id].meter_code, "A1")
+	assert_eq(lab.world.views[voltage_two.id].meter_unit_label.text, "V2")
+	DirAccess.remove_absolute(path)
+
+func test_dock_stays_fixed_during_camera_motion_and_scrolls_without_squeezing_cards() -> void:
+	for index: int in range(6):
+		var item: EquipmentState = _meter(&"ammeter" if index % 2 == 0 else &"voltmeter")
+		lab.meter_readouts.set_enabled(item.id, true)
+	await wait_process_frames(5)
+	var first: MeterReadout = lab.meter_readouts.readouts.values()[0]
+	var at: Vector2 = first.get_global_rect().position
+	var dimensions: Vector2 = first.size
+	lab.world.rig.orbit(Vector2(200, 40))
+	lab.world.rig.zoom(3)
+	await wait_process_frames(3)
+	assert_eq(first.get_global_rect().position, at)
+	assert_eq(first.size, dimensions)
+	assert_almost_eq(first.size.x / first.size.y, 2.0, 1e-6)
+	assert_gt(lab.meter_readouts.get_v_scroll_bar().max_value, lab.meter_readouts.size.y)
+	lab.meter_readouts.scroll_vertical = 80
+	await wait_process_frames(2)
+	assert_eq(lab.meter_readouts.scroll_vertical, 80)
+	assert_eq(first.size, dimensions)

@@ -175,7 +175,11 @@ func build_ui() -> void:
 	viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_container.custom_minimum_size = Vector2(340, 300)
-	centre.add_child(viewport_container)
+	var view_row: HBoxContainer = HBoxContainer.new()
+	view_row.name = "ExperimentAndReadouts"
+	view_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	centre.add_child(view_row)
+	view_row.add_child(viewport_container)
 	var guide: Label = label("键鼠：右键转视角 · 滚轮缩放 · 中键平移 · R 旋转 · Esc 取消\n触屏：单指拖器材 · 空白处单指转视角 · 双指平移/缩放\n接线：点两柱新增 · 先选导线，再点/拖端点改接\n操作：拖闸刀开合 · 拖滑片调阻 · 选器材后左右旋转", 15)
 	guide.name = "OperationGuide"
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -203,7 +207,7 @@ func build_ui() -> void:
 	meter_readouts = MeterReadoutLayer.new()
 	meter_readouts.name = "MeterReadouts"
 	meter_readouts.world = world
-	viewport_container.add_child(meter_readouts)
+	view_row.add_child(meter_readouts)
 	get_window().focus_exited.connect(world.cancel_interaction)
 	var inspector: VBoxContainer = panel(workspace, 260)
 	inspector_panel = workspace.get_child(workspace.get_child_count() - 1)
@@ -290,10 +294,10 @@ func build_ui() -> void:
 	electrical_controls.add_child(meter_measurement)
 	show_meter_dial = CheckButton.new()
 	show_meter_dial.name = "ShowFloatingDial"
-	show_meter_dial.text = "显示悬浮放大表盘"
+	show_meter_dial.text = "显示右侧放大表盘"
 	show_meter_dial.custom_minimum_size.y = 44
 	show_meter_dial.focus_mode = Control.FOCUS_NONE
-	show_meter_dial.tooltip_text = "显示在这只电表上方，与实物指针同步；不直接给出数值。"
+	show_meter_dial.tooltip_text = "在属性菜单左侧显示2:1读数视图，与实物指针同步；不直接给出数值。"
 	show_meter_dial.toggled.connect(_change_meter_dial)
 	electrical_controls.add_child(show_meter_dial)
 	read_button = button(electrical_controls, "表盘读数特写", _enter_reading, "ReadMeter")

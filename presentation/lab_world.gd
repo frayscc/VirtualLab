@@ -311,6 +311,7 @@ func _add_view(item: EquipmentState) -> void:
 	add_child(view)
 	view.setup(item)
 	views[item.id] = view
+	_number_meters()
 
 func _remove_view(id: String) -> void:
 	render_revision += 1
@@ -321,7 +322,20 @@ func _remove_view(id: String) -> void:
 	if views.has(id):
 		views[id].queue_free()
 		views.erase(id)
+	_number_meters()
 	update_wire_endpoints()
+
+func _number_meters() -> void:
+	var counts: Dictionary = {}
+	for id: String in session.equipment:
+		if not views.has(id):
+			continue
+		var kind: StringName = session.equipment[id].definition.kind
+		var prefix: String = MeterDial.prefix(kind)
+		if prefix.is_empty():
+			continue
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		views[id].set_meter_code(prefix + str(counts[kind]))
 
 func _update_view(item: EquipmentState) -> void:
 	render_revision += 1

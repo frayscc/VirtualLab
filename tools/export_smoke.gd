@@ -42,7 +42,11 @@ func _run() -> void:
 	lab.meter_readouts.refresh()
 	valid = valid and lab.meter_readouts.readouts.has(items.ammeter.id)
 	if lab.meter_readouts.readouts.has(items.ammeter.id):
-		valid = valid and lab.meter_readouts.readouts[items.ammeter.id].dial != null
+		var readout: MeterReadout = lab.meter_readouts.readouts[items.ammeter.id]
+		valid = valid and readout.dial != null and readout.meter_code == "A1"
+		valid = valid and lab.world.views[items.ammeter.id].meter_unit_label.text == "A1"
+		valid = valid and MeterDial.CROP.size.x == 2 * MeterDial.CROP.size.y
+		valid = valid and lab.meter_readouts.get_parent() == lab.viewport_container.get_parent()
 	valid = valid and session.set_parameter(items.resistor.id, "resistance", 6.0)
 	valid = valid and lab.world.views[items.resistor.id].nameplate.text.contains("6 Ω")
 	valid = valid and session.set_parameter(items.resistor.id, "resistance", 10.0)

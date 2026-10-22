@@ -35,7 +35,7 @@ def validate(folder, reports, version, revision):
                 raise ValueError('ZIP and standalone assets differ')
     report = ET.parse(reports / 'gut.xml').getroot()
     cases = report.findall('.//testcase')
-    if len(cases) < 176 or any(report.findall('.//' + kind) for kind in ['failure', 'error', 'skipped']):
+    if len(cases) < 178 or any(report.findall('.//' + kind) for kind in ['failure', 'error', 'skipped']):
         raise ValueError('Incomplete or failing GUT report')
     return len(cases), sum(int(case.get('assertions', '0')) for case in cases)
 
@@ -58,7 +58,7 @@ def main():
                 archive.write(path, path.relative_to(args.reports))
     notes = f'''VirtualLab {args.version} — Phase 4 Windows x64 课堂试用版。
 
-本版修复自定义电阻铭牌（6Ω、6.3Ω等），增加三类电表可选悬浮放大表盘，与三维指针逐帧同步；左下角显示键鼠和触屏操作说明。多表自动避让，4K表盘最高640像素。
+本版为同类仪表自动编号A1/A2、V1/V2、G1/G2，实物和放大表盘一致。可选放大表盘固定在属性面板左侧，按创建顺序竖排，使用2:1读数裁切；表多时滚动，指针与实物逐帧同步。保留自定义电阻铭牌和左下角操作说明。
 
 请下载完整 VirtualLab-{args.version}-windows-x64.zip，解压后保持 EXE 和 PCK 在同一目录，成套更新。完全离线，无需安装Godot或Python。保留.vlab保存/读取、撤销重做、课堂预设及选线后改接。
 

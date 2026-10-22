@@ -15,6 +15,8 @@ var lamp_light: OmniLight3D
 var lamp_surface: StandardMaterial3D
 var lamp_glow: MeshInstance3D
 var brightness: float = 0.0
+var meter_code: String = ""
+var meter_unit_label: Label3D
 var meter_pivot: Node3D
 var slider: Node3D
 var slider_origin: Vector3
@@ -50,6 +52,7 @@ func _rebuild() -> void:
 	lamp_light = null
 	lamp_surface = null
 	lamp_glow = null
+	meter_unit_label = null
 	meter_pivot = null
 	slider = null
 	filament = null
@@ -91,6 +94,7 @@ func _rebuild() -> void:
 			switch_open_rotation = switch_pivot.rotation
 	if item.definition.kind in [&"ammeter", &"voltmeter", &"galvanometer"]:
 		meter_pivot = model.find_child("*__NeedlePivot", true, false) as Node3D
+		_build_meter_unit()
 	if item.definition.kind == &"rheostat":
 		slider = model.find_child("*__Slider", true, false) as Node3D
 		if slider != null:
@@ -135,6 +139,29 @@ func _rebuild() -> void:
 	_prepare_materials(model)
 	if item.definition.kind in [&"resistor", &"rheostat"]:
 		_build_nameplate()
+
+func _build_meter_unit() -> void:
+	var face: MeshInstance3D = model.find_child("*__" + str(state.definition.kind) + "_dial", true, false) as MeshInstance3D
+	if face == null:
+		return
+	var surface: StandardMaterial3D = face.get_active_material(0).duplicate() as StandardMaterial3D
+	surface.albedo_texture = MeterDial.texture(state.definition.kind)
+	face.material_override = surface
+	meter_unit_label = Label3D.new()
+	meter_unit_label.name = "MeterUnit"
+	meter_unit_label.font = MeterDial.FONT
+	meter_unit_label.font_size = 96
+	meter_unit_label.pixel_size = 0.00009
+	meter_unit_label.modulate = Color("161b1b")
+	meter_unit_label.outline_size = 0
+	meter_unit_label.position = Vector3((MeterDial.UNIT_CENTRE.x / 2048 - 0.5) * float(MeterScale.spec.width), (0.5 - MeterDial.UNIT_CENTRE.y / 2048) * float(MeterScale.spec.height), 0.00008)
+	face.add_child(meter_unit_label)
+	meter_unit_label.text = meter_code if not meter_code.is_empty() else MeterDial.prefix(state.definition.kind)
+
+func set_meter_code(value: String) -> void:
+	meter_code = value
+	if meter_unit_label != null:
+		meter_unit_label.text = value
 
 func _build_terminals() -> void:
 	var mapping: Dictionary = ElectricitySession.terminal_map(state.definition.kind)
