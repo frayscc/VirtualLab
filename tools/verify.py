@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,8 @@ DIAGNOSTIC = re.compile(r'^(?:SCRIPT ERROR:|ERROR:|WARNING:|Parse Error:)', re.M
 
 
 def run(name, command, json_result=False, timeout=120):
+    started = time.monotonic()
+    print(f'RUN {name} (limit {timeout}s)', flush=True)
     try:
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired as error:
@@ -26,14 +29,15 @@ def run(name, command, json_result=False, timeout=120):
             return value.decode('utf-8', errors='replace') if isinstance(value, bytes) else (value or '')
         log = ANSI.sub('', decode(error.stdout) + '\n' + decode(error.stderr))
         (ARTIFACTS / (name + '.log')).write_text(log, encoding='utf-8')
-        raise RuntimeError(f'{name} exceeded {timeout}s; see artifacts/{name}.log') from error
+        raise RuntimeError(f'{name} exceeded {timeout}s; see artifacts/{name}.log\n{log[-4000:]}') from error
     log = ANSI.sub('', result.stdout + '\n' + result.stderr)
     (ARTIFACTS / (name + '.log')).write_text(log, encoding='utf-8')
     if result.returncode or DIAGNOSTIC.search(log):
         raise RuntimeError(f'{name} failed; see artifacts/{name}.log\n{log[-4000:]}')
     if json_result and not json.loads(result.stdout)['ok']:
         raise RuntimeError(f'{name} reports ok=false; see artifacts/{name}.log')
-    print(f'PASS {name}')
+    print(f'PASS {name} ({time.monotonic() - started:.1f}s)', flush=True)
+    return log
 
 
 def main():
@@ -68,8 +72,9 @@ def main():
     run('validate_scenes', validator + ['--project-subpath', 'res://scenes'], True)
     junit = ARTIFACTS / 'gut.xml'
     junit.unlink(missing_ok=True)
-    run('gut', [godot, '--headless', '--path', str(ROOT), '--script',
-                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=600)
+    gut_log = run('gut', [godot, '--headless', '--path', str(ROOT), '--script',
+                'res://addons/gut/gut_cmdln.gd', '-gexit'], timeout=900 if sys.platform == 'win32' else 600)
+    print(gut_log[-1600:], flush=True)
     root = ET.parse(junit).getroot()
     cases = root.findall('.//testcase')
     if len(cases) < 176 or root.findall('.//failure') or root.findall('.//error') or root.findall('.//skipped'):

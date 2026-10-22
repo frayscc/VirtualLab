@@ -26,3 +26,5 @@
 本机实际运行 `python3 tools/verify.py --godot .tools/bin/godot`：176项GUT / 7499条断言通过，导入、lint、全资源解析、场景检查、电路示例、音效与运行烟测通过。可见渲染截图：`artifacts/readability-native.png`、`artifacts/resistor-six-ohm-native.png`、实际3840×2160渲染`artifacts/readability-4k.png`。三表避让和指引区域保护已补充回归。
 
 发布通道维护：Linux上不单独加载GUT内部延迟初始化脚本；生产目录逐一解析，GUT通过其CLI执行。Actions缓存额度满时，Windows工作流可选`publish_release=true`，在校验SHA256、ZIP/独立文件一致性、原生启动标记、精确源码提交和GUT结果后直传Release；验证日志另存Release附件。不删除历史附件。发布校验器有6项独立回归。
+
+Windows托管Runner出现过600秒GUT超时（同组功能测试此前已通过），Windows测试上限调整为900秒，Linux/macOS仍为600秒；保留25分钟作业上限，逐阶段输出耗时，超时时附最后4000字符原始测试进度，不将超时视为通过。
