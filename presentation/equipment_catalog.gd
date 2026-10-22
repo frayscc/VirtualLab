@@ -14,6 +14,8 @@ static func definitions() -> Array[EquipmentDefinition]:
 		["galvanometer", "灵敏电流计", Vector2(0.098, 0.130), 0.100, Color("46525e")],
 		["spdt", "单刀双掷开关", Vector2(0.100, 0.065), 0.080, Color("456f62")],
 		["led", "发光二极管", Vector2(0.090, 0.035), 0.045, Color("456f62")],
+		["student_source", "学生电源", Vector2(0.180, 0.160), 0.108, Color("46525e")],
+		["bell", "电铃", Vector2(0.128, 0.100), 0.197, Color("ccb99b")],
 		["motor", "电动机与扇叶", Vector2(0.130, 0.070), 0.080, Color("46525e")],
 	]
 	for row: Array in rows:
@@ -29,6 +31,8 @@ static func definitions() -> Array[EquipmentDefinition]:
 	return result
 
 const MODEL_PATHS: Dictionary[StringName, String] = {
+	&"student_source": "res://assets/models/student_source.glb",
+	&"bell": "res://assets/models/bell.glb",
 	&"supply": "res://assets/models/supply.glb",
 	&"bulb": "res://assets/models/bulb.glb",
 	&"switch": "res://assets/models/switch.glb",

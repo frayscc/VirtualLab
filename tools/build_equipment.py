@@ -486,6 +486,60 @@ def motor():
 
 
 
+def student_source():
+    base(.180,.110,.012)
+    box('MetalCase',(.180,.105,.095),(0,0,.057),'ceramic',.003)
+    box('FrontPanel',(.174,.002,.084),(0,-.054,.057),'dark',.001)
+    for x in [-.072,.072]:
+        for z in [.026,.091]: screw('PanelScrew',(x,-.056,z),axis='y')
+    terminal('positive',(-.057,-.058,.040),'red','y')
+    terminal('negative',(-.027,-.058,.040),'dark','y')
+    text('Positive','+',(-.057,-.057,.065),.009,'red')
+    text('Negative','-',(-.027,-.057,.065),.009,'white')
+    text('StudentSource','STUDENT POWER',(0,-.056,.088),.008,'white')
+    knob=empty('VoltageKnob',(.029,-.059,.047))
+    cylinder('VoltageKnob',.016,.014,(0,-.005,0),'base','y',knob)
+    for k in range(12):
+        a=k*math.tau/12
+        cylinder('Knurl',.002,.014,(math.sin(a)*.015,-.005,math.cos(a)*.015),'dark','y',knob,vertices=12)
+    line('KnobMark',(0,-.014,.007),(0,-.014,.014),.0006,'white',knob)
+    text('VoltageRange','VOLTAGE',(.028,-.057,.021),.006,'white')
+    for x in [.062,.075]: cylinder('Indicator',.003,.002,(x,-.057,.072),'green','y')
+    for x in [-.06,.06]:
+        for k in range(8): box('Vent',(.002,.028,.0006),(x+k*.003,0,.105),'dark',0)
+
+
+def bell():
+    cylinder('RoundFoot',.047,.009,(0,0,.006),'base')
+    cylinder('Stand',.009,.035,(0,.009,.025),'dark')
+    box('Backboard',(.092,.006,.150),(0,.008,.117),'ceramic',.005)
+    for key,x,z,mat in [('coil_a',-.033,.177,'red'),('coil_b',.033,.177,'dark'),('contact_a',-.033,.150,'red'),('contact_b',.033,.150,'dark')]:
+        terminal(key,(x,-.001,z),mat,'y')
+        text('PortLabel',{'coil_a':'A','coil_b':'B','contact_a':'C','contact_b':'D'}[key],(x-.012,-.006,z),.006,'black')
+    for z in [.100,.133]:
+        cylinder('IronCore',.006,.034,(-.007,-.009,z),'dark','x')
+        cylinder('CoilBobbin',.010,.028,(-.007,-.009,z),'copper','x')
+        for k in range(24):
+            turn=ring('CopperTurns',.0102,.0095,.0006,(-.020+k*.0011,-.009,z),'copper')
+            turn.rotation_euler.y=math.pi/2
+        for x in [-.024,.010]: cylinder('CoilFlange',.012,.002,(x,-.009,z),'dark','x')
+    line('CoilLink',(-.024,-.012,.133),(-.024,-.012,.100),.0007,'copper')
+    line('WireA',(-.033,-.008,.177),(-.024,-.012,.133),.0008,'red')
+    line('WireB',(.033,-.008,.177),(-.024,-.012,.100),.0008,'dark')
+    box('ContactBracket',(.014,.008,.010),(.028,-.009,.153),'brass')
+    line('ContactScrew',(.012,-.011,.153),(.035,-.011,.153),.0014,'silver')
+    line('ContactLead',(.033,-.008,.150),(.030,-.010,.153),.0007,'dark')
+    arm=empty('ArmaturePivot',(.020,-.011,.166))
+    box('SpringArmature',(.002,.010,.062),(0,0,-.031),'silver',.0004,arm)
+    line('HammerElbow',(0,0,-.060),(.040,0,-.070),.001,'silver',arm)
+    line('HammerStem',(.040,0,-.070),(.028,0,-.105),.001,'silver',arm)
+    sphere('Hammer',.003,(.028,0,-.105),'brass',parent=arm)
+    line('ContactLead',(-.033,-.008,.150),(.020,-.011,.166),.0007,'silver')
+    gong=empty('Gong',(0,-.014,.063))
+    sphere('GongDome',.032,(0,0,0),'silver',scale=(1,.30,1),parent=gong)
+    cylinder('GongBoss',.006,.004,(0,-.011,0),'silver','y',gong)
+
+
 SPECS = {
     'supply':(.180,.048,.043,supply),
     'supply_1':(.090,.048,.043,lambda:supply(1)),
@@ -501,6 +555,8 @@ SPECS = {
     'spdt':(.100,.065,.080,spdt),
     'led':(.090,.035,.045,led),
     'motor':(.130,.070,.080,motor),
+    'student_source':(.180,.160,.108,student_source),
+    'bell':(.128,.100,.197,bell),
 }
 
 
@@ -551,7 +607,7 @@ for KIND,(width,depth,height,builder) in SPECS.items():
         export_yup=True,export_extras=True,export_texcoords=True,export_materials='EXPORT',export_animations=False)
     MANIFEST[KIND]={'footprint':[width,depth],'height':height,'terminals':TERMINALS,
         'triangles':triangles,'mesh_count':sum(o.type=='MESH' for o in objects),
-        'moving_parts':[o.name for o in objects if any(s in o.name for s in ['KnifePivot','Slider','NeedlePivot','Rotor','FanPivot']) and o.type=='EMPTY']}
+        'moving_parts':[o.name for o in objects if any(s in o.name for s in ['KnifePivot','Slider','NeedlePivot','Rotor','FanPivot','VoltageKnob','ArmaturePivot']) and o.type=='EMPTY']}
     print('MODEL',KIND,MANIFEST[KIND])
     # Arrange editable sources on a gallery grid after local-origin export.
     index=list(SPECS).index(KIND)

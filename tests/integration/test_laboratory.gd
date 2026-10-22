@@ -69,7 +69,7 @@ func test_reset_confirmation_and_all_views_removed() -> void:
 		lab.session.add_equipment(definition)
 	lab.find_child("ResetTable", true, false).pressed.emit()
 	assert_true(lab.reset_dialog.visible)
-	assert_eq(lab.session.equipment.size(), 11, "opening dialog does not delete")
+	assert_eq(lab.session.equipment.size(), 13, "opening dialog does not delete")
 	lab.reset_dialog.confirmed.emit()
 	await wait_physics_frames(2)
 	assert_eq(lab.world.views.size(), 0)

@@ -50,6 +50,17 @@ func _run() -> void:
 	valid = valid and session.set_parameter(items.resistor.id, "resistance", 6.0)
 	valid = valid and lab.world.views[items.resistor.id].nameplate.text.contains("6 Ω")
 	valid = valid and session.set_parameter(items.resistor.id, "resistance", 10.0)
+	valid = valid and lab.world.views[items.bell.id].terminals.size() == 4
+	valid = valid and lab.world.views[items.bell.id].bell_arm != null
+	valid = valid and lab.world.views[items.bell.id].bell_audio.stream.get_length() > 0.0
+	valid = valid and lab.world.views[items.student_source.id].power_knob != null
+	valid = valid and session.set_parameter(items.student_source.id, "ac", true)
+	valid = valid and session.set_parameter(items.student_source.id, "voltage", 220.0)
+	var preview: BellInspection = BellInspection.new()
+	lab.add_child(preview)
+	preview.electrical.advance(0.1)
+	valid = valid and preview.electrical.bells.has("bell")
+	preview.queue_free()
 	var bulb: EquipmentView = lab.world.views[items.bulb.id]
 	bulb.set_burned(true)
 	valid = valid and bulb.burn_effect.audio.stream.get_length() > 0.0
@@ -74,7 +85,7 @@ func _run() -> void:
 	valid = valid and lab.classroom != null
 	for index: int in [1, 2, 3]:
 		valid = valid and ExperimentDocument.decode(ClassroomPresets.document(index), EquipmentCatalog.resolve).get("ok", false)
-	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 14 models, eleven equipment kinds, branding, meter JSON, audio, cached-render/wire/fault/replacement/save-roundtrip, A=", current, " V=", voltage)
+	print("EXPORT_SMOKE ", "PASS" if valid else "FAIL", " all 16 models, thirteen equipment kinds, branding, meter JSON, audio, cached-render/wire/fault/replacement/save-roundtrip, A=", current, " V=", voltage)
 	root.remove_child(lab)
 	lab.queue_free()
 	await process_frame

@@ -8,7 +8,7 @@ on:
       tag:
         description: Existing tag matching the build source commit
         required: true
-        default: 'v0.4.4'
+        default: 'v0.5.0'
 permissions:
   contents: write
   actions: read
@@ -79,7 +79,7 @@ jobs:
 
           请下载完整ZIP，解压后保持VirtualLab.exe与VirtualLab.pck在同一目录，再双击EXE。无需Godot或Python，完全离线。资源包与EXE分别提供SHA256；请成套更新匹配版本，不要只下载EXE。
 
-          v0.4.4：同类电表自动编号A1/A2、V1/V2、G1/G2，实物与放大表盘一致；2:1读数栏固定在属性面板左侧，多表竖排滚动，复用原刻度并同步实际指针惯性。
+          v0.5.0：修复串联电池短路漏判；新增DC/AC学生电源、四端电铃、真实合成敲铃声和独立检视/慢动作，修正锤杆穿模。交流有效值和教学模型限制见docs/STUDENT_SOURCE_AND_BELL.md。
 
           新增带版本号的.vlab/JSON保存和读取，恢复器材位置/朝向/电气参数/损坏状态/导线与普通视角。保存保留上次备份；无效文件不替换当前实验。支持撤销重做、串联/并联/欧姆定律课堂预设及未保存退出提示。
 

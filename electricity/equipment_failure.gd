@@ -14,15 +14,15 @@ func advance(c: CircuitComponent, result: CircuitResult, seconds: float) -> bool
 				rate = 0.25 # Four seconds of continuous short circuit, independent of undefined ideal current.
 	elif c.kind == "led":
 		var values: Dictionary = result.component_values.get(c.id, {})
-		var current: Variant = values.get("current")
-		var voltage: Variant = values.get("voltage")
+		var current: Variant = values.get("peak_current", values.get("current"))
+		var voltage: Variant = values.get("reverse_voltage", values.get("voltage"))
 		if current != null and is_finite(float(current)):
 			rate = clampf(float(current) / c.value("rated_current", 0.02) - 1.5, 0.0, 4.0)
 		if voltage != null and is_finite(float(voltage)) and float(voltage) < -5.0:
 			rate = maxf(rate, clampf((-float(voltage) - 5.0) / 5.0, 0.0, 4.0))
 	elif c.kind in METERS:
 		var values: Dictionary = result.component_values.get(c.id, {})
-		var reading: Variant = values.get("reading")
+		var reading: Variant = values.get("stress_reading", values.get("reading"))
 		var full_scale: float = float(values.get("range", 1.0))
 		if reading != null and is_finite(float(reading)) and is_finite(full_scale) and full_scale > 0.0:
 			var ratio: float = float(reading) / full_scale

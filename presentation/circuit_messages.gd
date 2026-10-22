@@ -2,6 +2,7 @@ class_name CircuitMessages
 extends RefCounted
 ## Teaching language and explicit priority independent of component insertion order.
 const TEXT: Dictionary = {
+	"ac_quasistatic": "50 Hz交流 · 周期采样准静态模型", "dc_meter_on_ac": "直流电表：指针显示平均值，非交流有效值",
 	"source_short": "电源短路 · 请移除短接导线", "meter_short_hazard": "电流表短接电源 · 过载风险",
 	"equipment_failed": "器材已损坏 · 排除故障后一键更换", "led_over_current": "LED过流 · 请增加串联电阻",
 	"led_reverse_voltage": "LED反向电压过大", "diode_nonconvergence": "LED电路未收敛", "thermal_nonconvergence": "灯泡电热模型未收敛",

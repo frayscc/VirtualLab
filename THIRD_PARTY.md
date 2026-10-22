@@ -28,3 +28,5 @@ Windows 便携包使用官方 4.7.2-stable Windows x64 release template，压缩
 0.3.6新增G/SPDT/LED/电动机GLB、G表盘2K贴图与VirtualLab启动/窗口图标均由本项目Python/Blender原创构造，未复制商品照片像素。用户本次提供四张实物照片仅内部参考。只读评估外部UI Skills，未复制其代码/安装运行工具，链接见docs/EXTENDED_DEVICES.md。
 
 本项目新增 battery_fault.wav / meter_fault.wav 由 tools/build_fault_audio.py 原创确定性合成；不包含第三方录音或商品图纹理。
+
+v0.5.0学生电源、电铃及其哑光材质由tools/build_equipment.py原创生成。用户两张商品照片仅为内部外形参考，未复制图片或作为纹理发行；用户明确追加的四接线柱优先于商品图。bell_strike.wav由tools/build_bell_audio.py原创加法模态合成（44.1 kHz、16-bit mono、0.5秒），无第三方录音。

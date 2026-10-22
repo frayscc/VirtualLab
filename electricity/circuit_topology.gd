@@ -50,7 +50,7 @@ static func build(data: CircuitData, diode_states: Dictionary = {}) -> CircuitTo
 		var c: CircuitComponent = data.components[id]
 		if c.kind == "galvanometer" or (c.kind in ["ammeter", "voltmeter"] and c.parameters.get("three_terminal", false)):
 			graph.meter_inputs[id] = _connected_ports(c, data)
-		if c.parameters.get("failed", false):
+		if c.parameters.get("failed", false) or (c.kind == "source" and not c.parameters.get("enabled", true)):
 			continue
 		match c.kind:
 			"resistor", "lamp":
@@ -77,6 +77,10 @@ static func build(data: CircuitData, diode_states: Dictionary = {}) -> CircuitTo
 					graph.add_node(junction)
 					graph.branch(id, "main", c.terminal("a"), junction, "v", c.value("forward_voltage", 2.0))
 					graph.branch(id, "slope", junction, c.terminal("b"), "r", c.value("resistance", 20.0))
+			"bell":
+				graph.branch(id, "main", c.terminal("coil_a"), c.terminal("coil_b"), "r", c.value("resistance", 30.0))
+				if c.parameters.get("contact_closed", true):
+					graph.branch(id, "contact", c.terminal("contact_a"), c.terminal("contact_b"), "v", 0.0)
 			"source":
 				var p: String = c.terminal("p")
 				var internal_r: float = c.value("internal_resistance", 0.0)

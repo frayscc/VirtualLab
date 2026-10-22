@@ -123,3 +123,7 @@ source/ammeter/voltmeter/galvanometer支持failed:bool，失效后端子不变�
 
 ## Phase 4补充
 DCSolver按互不连接的器材网络分别求解并合并结果。局部短路或约束冲突仍诊断error，同时保留其他网络的确定量；同一多端器材仍作为一个原子关联网络。LED支持failed，故障开路；正向超过1.5倍额定电流按(ratio−1.5)/s累计，反向超过5V按(|U|−5)/5 /s累计，上限4/s，解除后15%/s冷却；这是教学损坏近似。保存实验保留电气参数和累计值，但结果重新解算。端点改接经CircuitData.reconnect_wire验证后原子替换，导线ID/颜色/另一端不变。
+
+## v0.5.0扩展
+
+学生电源复用source，增加student/ac/enabled布尔参数。student=true时DC限0–24 V、AC限0–220 V，关闭输出为开路。bell端子为coil_a/coil_b/contact_a/contact_b，resistance默认30 Ω；contact_closed由独立BellMechanism驱动。PeriodicSolver按网络隔离，交流32相位采样；直流接口仍保留。串联源短路通过SourceLoopFaults检查无负载源回路，并给每个受影响电源诊断，不虚构理想短路电流。详细限制见STUDENT_SOURCE_AND_BELL.md。

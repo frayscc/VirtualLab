@@ -29,6 +29,13 @@ var burn_effect: LampBurnEffect
 var rotor: Node3D
 var fan: Node3D
 var motor_speed: float = 0.0
+var bell_arm: Node3D
+var bell_audio: AudioStreamPlayer
+var bell_strikes: int = 0
+var bell_moving: bool = false
+var bell_muted: bool = false
+var power_knob: Node3D
+var power_label: Label3D
 var effects_enabled: bool = true
 var failed: bool = false
 var fault_effect: LampBurnEffect
@@ -52,6 +59,9 @@ func _rebuild() -> void:
 	lamp_light = null
 	lamp_surface = null
 	lamp_glow = null
+	bell_arm = null
+	power_knob = null
+	power_label = null
 	meter_unit_label = null
 	meter_pivot = null
 	slider = null
@@ -125,6 +135,23 @@ func _rebuild() -> void:
 		lamp_light.omni_range = 0.035
 		add_child(lamp_light)
 		set_brightness(0.0)
+	if item.definition.kind == &"bell":
+		bell_arm = model.find_child("*__ArmaturePivot", true, false) as Node3D
+		if bell_audio == null:
+			bell_audio = AudioStreamPlayer.new()
+			bell_audio.stream = load("res://assets/audio/bell_strike.wav")
+			bell_audio.volume_db = -18.0
+			bell_audio.max_polyphony = 4
+			add_child(bell_audio)
+	if item.definition.kind == &"student_source":
+		power_knob = model.find_child("*__VoltageKnob", true, false) as Node3D
+		power_label = Label3D.new()
+		power_label.font = MeterDial.FONT
+		power_label.font_size = 56
+		power_label.pixel_size = 0.000065
+		power_label.position = Vector3(-0.040, 0.078, 0.057)
+		power_label.outline_size = 0
+		add_child(power_label)
 	if item.definition.kind == &"motor":
 		rotor = model.find_child("*__Rotor", true, false) as Node3D
 		fan = model.find_child("*__FanPivot", true, false) as Node3D
@@ -224,7 +251,7 @@ func _terminal_caption(key: String) -> String:
 		if key == "low":
 			return ("0.6" if unit == "A" else "3") + " " + unit
 		return ("3" if unit == "A" else "15") + " " + unit
-	return {"common": "公共端 C", "one": "接点 1", "two": "接点 2", "p": "正极 +", "n": "负极 −", "a": "A", "b": "B", "left": "A · 电阻丝左端", "right": "B · 电阻丝右端", "rail_left": "C · 滑杆左端", "rail_right": "D · 滑杆右端"}.get(key, key)
+	return {"coil_a": "线圈 A", "coil_b": "线圈 B", "contact_a": "触点 C", "contact_b": "触点 D", "common": "公共端 C", "one": "接点 1", "two": "接点 2", "p": "正极 +", "n": "负极 −", "a": "A", "b": "B", "left": "A · 电阻丝左端", "right": "B · 电阻丝右端", "rail_left": "C · 滑杆左端", "rail_right": "D · 滑杆右端"}.get(key, key)
 
 func set_meter(reading: Variant, full_scale: float) -> void:
 	if meter_pivot == null or failed:
@@ -370,7 +397,7 @@ func set_hazard(level: float) -> void:
 	hazard_label.text = "已损坏 · 请更换" if failed else ("温升风险 %d%% · 教学示意" if state.definition.kind == &"supply" else "过载风险 %d%%") % roundi(level * 100.0)
 
 func has_animation() -> bool:
-	return (meter_pivot != null and not failed and meter_elapsed < 3.0) or absf(motor_speed) > 0.0001 or (is_instance_valid(burn_effect) and not burn_effect.is_queued_for_deletion()) or (is_instance_valid(fault_effect) and not fault_effect.is_queued_for_deletion())
+	return bell_moving or (meter_pivot != null and not failed and meter_elapsed < 3.0) or absf(motor_speed) > 0.0001 or (is_instance_valid(burn_effect) and not burn_effect.is_queued_for_deletion()) or (is_instance_valid(fault_effect) and not fault_effect.is_queued_for_deletion())
 
 func set_supply_voltage(voltage: float) -> void:
 	if state.definition.kind != &"supply":
@@ -402,3 +429,22 @@ func set_supply_voltage(voltage: float) -> void:
 		caption.text = "−  %.2f V  +" % (voltage / maxi(1, cell_captions.size()))
 	supply_caption.visible = custom
 	supply_caption.text = "%.2f V · 自定义教学电源" % voltage
+
+func set_bell(mechanism: BellMechanism) -> void:
+	if bell_arm != null:
+		bell_arm.rotation.z = bell_arm_angle(mechanism.displacement)
+		bell_moving = absf(mechanism.velocity) > 0.01
+	if mechanism.strikes > bell_strikes and bell_audio != null and not bell_muted:
+		bell_audio.play()
+	bell_strikes = mechanism.strikes
+
+func set_student_source(voltage: float, ac: bool, enabled: bool) -> void:
+	if power_label != null:
+		power_label.text = ("AC ~ " if ac else "DC ⎓ ") + ("%.1f V" % voltage if enabled else "关闭")
+	if power_knob != null:
+		power_knob.rotation.z = lerpf(-2.3, 2.3, voltage / (220.0 if ac else 24.0))
+
+static func bell_arm_angle(displacement: float) -> float:
+	# Mechanical stop: hammer centre remains x >= 35.5 mm; gong radius is 32 mm.
+	# The 3 mm hammer and 1 mm elbow/stem therefore never enter the gong mesh.
+	return -0.117 * clampf(displacement / 0.72, 0.0, 1.0)

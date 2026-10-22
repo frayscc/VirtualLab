@@ -11,6 +11,8 @@ const TERMINAL_MAPS: Dictionary = {
 	"spdt": {"common": "common", "one": "one", "two": "two"},
 	"led": {"left": "a", "right": "b"}, "motor": {"left": "a", "right": "b"},
 	"galvanometer": {"common": "n", "low": "low", "high": "high"},
+	"student_source": {"positive": "p", "negative": "n"},
+	"bell": {"coil_a": "coil_a", "coil_b": "coil_b", "contact_a": "contact_a", "contact_b": "contact_b"},
 	"supply": {"positive": "p", "negative": "n"},
 	"bulb": {"left": "a", "right": "b"},
 	"switch": {"left": "a", "right": "b"},
@@ -21,7 +23,9 @@ const TERMINAL_MAPS: Dictionary = {
 }
 var circuit: CircuitData = CircuitData.new()
 var latest: CircuitResult = CircuitResult.new()
-var solver: DCSolver = DCSolver.new()
+var solver: PeriodicSolver = PeriodicSolver.new()
+var bells: Dictionary[String, BellMechanism] = {}
+signal bell_updated(id: String, mechanism: BellMechanism)
 var dirty: bool = true
 var solve_count: int = 0
 var nonideal_resistance: Dictionary[String, float] = {}
@@ -47,6 +51,10 @@ func _add(item: EquipmentState) -> void:
 			var count: int = clampi(int(str(item.definition.variant)), 1, 4)
 			_cell_counts[item.id] = count
 			parameters = {"voltage": 1.5 * count}
+		"student_source":
+			kind = "source"
+			parameters = {"voltage": 6.0, "student": true, "ac": false, "enabled": true}
+		"bell": parameters = {"resistance": 30.0, "contact_closed": true}
 		"bulb":
 			kind = "lamp"
 			parameters = {"resistance": 6.0, "rated_power": 1.5, "failure_energy": 3.0, "burned": false, "temperature_dependent": true}
@@ -68,6 +76,7 @@ func _add(item: EquipmentState) -> void:
 func _remove(id: String) -> void:
 	if circuit.components.has(id):
 		circuit.remove_component(id)
+		bells.erase(id)
 		_cell_counts.erase(id)
 		overload_energy.erase(id)
 		failure.reset(id)
@@ -129,6 +138,7 @@ func advance(seconds: float) -> void:
 	# Separate from steady-state temperature: this does not model thermal transients or lifetime.
 	if not is_finite(seconds) or seconds <= 0.0:
 		return
+	_advance_bells(seconds)
 	for c: CircuitComponent in circuit.components.values():
 		if c.kind != "lamp" or c.parameters.get("burned", false):
 			continue
@@ -192,6 +202,7 @@ func reconnect_wire(id: String, endpoint: String, terminal_id: String) -> bool:
 
 func restore_data(data: CircuitData, saved: Dictionary) -> void:
 	circuit = data
+	bells.clear()
 	failure.exposure.clear()
 	overload_energy.clear()
 	nonideal_resistance.clear()
@@ -207,3 +218,24 @@ func restore_data(data: CircuitData, saved: Dictionary) -> void:
 		component_changed.emit(id)
 		hazard_changed.emit(id, failure.exposure.get(id, 0.0))
 	flush()
+
+func _advance_bells(seconds: float) -> void:
+	var remaining: float = minf(seconds, 0.25)
+	while remaining > 1e-9:
+		var dt: float = minf(remaining, 1.0 / 240.0)
+		remaining -= dt
+		flush()
+		for c: CircuitComponent in circuit.components.values():
+			if c.kind != "bell":
+				continue
+			if not bells.has(c.id):
+				bells[c.id] = BellMechanism.new()
+			var mechanism: BellMechanism = bells[c.id]
+			var values: Dictionary = latest.component_values.get(c.id, {})
+			var current: Variant = values.get("current_rms", values.get("current"))
+			mechanism.advance(float(current) if current != null else 0.0, dt)
+			if mechanism.closed != c.parameters.get("contact_closed", true):
+				# Runtime contact events are not user edits/history entries.
+				c.parameters.contact_closed = mechanism.closed
+				dirty = true
+			bell_updated.emit(c.id, mechanism)

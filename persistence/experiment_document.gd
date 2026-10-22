@@ -43,7 +43,7 @@ static func decode(raw: Variant, resolver: Callable) -> Dictionary:
 		var parameters: Dictionary = row.parameters.duplicate(true)
 		if parameters.has("throw") and _number(parameters["throw"]) and parameters["throw"] == floorf(parameters["throw"]):
 			parameters["throw"] = int(parameters["throw"])
-		var kind: String = {"supply": "source", "bulb": "lamp"}.get(row.kind, row.kind)
+		var kind: String = {"supply": "source", "student_source": "source", "bulb": "lamp"}.get(row.kind, row.kind)
 		var component: CircuitComponent = CircuitComponent.new(row.id, kind, parameters)
 		if kind in ["ammeter", "voltmeter"] and not parameters.get("three_terminal", false):
 			return _error("电表端子布局无效")

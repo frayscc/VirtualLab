@@ -57,6 +57,12 @@ var previous_max_fps: int = 0
 var classroom: ClassroomTools
 var fault_focus: Button
 var fault_id: String = ""
+var source_controls: VBoxContainer
+var source_mode: OptionButton
+var source_enabled: CheckButton
+var voltage_knob: HSlider
+var bell_inspect_button: Button
+var bell_inspection: BellInspection
 var quality_choice: OptionButton
 
 func _ready() -> void:
@@ -128,10 +134,10 @@ func build_ui() -> void:
 	var definitions: Dictionary = {}
 	for definition: EquipmentDefinition in EquipmentCatalog.definitions():
 		definitions[definition.kind] = definition
-	for kind: StringName in [&"supply", &"switch", &"spdt"]:
+	for kind: StringName in [&"supply", &"student_source", &"switch", &"spdt"]:
 		_library_button(library, definitions[kind])
 	library.add_child(label("负载与调节", 18))
-	for kind: StringName in [&"bulb", &"led", &"motor", &"rheostat"]:
+	for kind: StringName in [&"bulb", &"led", &"motor", &"bell", &"rheostat"]:
 		_library_button(library, definitions[kind])
 	library.add_child(label("定值电阻 / Ω", 18))
 	var presets: GridContainer = GridContainer.new()
@@ -276,6 +282,25 @@ func build_ui() -> void:
 	impedance_input.step = 0.001
 	impedance_input.value_changed.connect(_change_impedance)
 	ideal_controls.add_child(impedance_input)
+	source_controls = VBoxContainer.new()
+	electrical_controls.add_child(source_controls)
+	source_mode = OptionButton.new()
+	source_mode.name = "StudentSourceMode"
+	source_mode.add_item("直流 DC · 0–24 V")
+	source_mode.add_item("交流 AC · 50 Hz · 0–220 V")
+	source_mode.item_selected.connect(_change_source_mode)
+	source_controls.add_child(source_mode)
+	source_enabled = CheckButton.new()
+	source_enabled.text = "电源输出"
+	source_enabled.toggled.connect(func(value: bool) -> void: electricity.set_parameter(session.selected_id, "enabled", value))
+	source_controls.add_child(source_enabled)
+	source_controls.add_child(label("电压旋钮 · 拖动调节", 16))
+	voltage_knob = HSlider.new()
+	voltage_knob.custom_minimum_size.y = 44
+	voltage_knob.step = 0.5
+	voltage_knob.value_changed.connect(func(value: float) -> void: electricity.set_parameter(session.selected_id, "voltage", value))
+	source_controls.add_child(voltage_knob)
+	bell_inspect_button = button(electrical_controls, "检视电铃 · 原理 / 慢动作", _inspect_bell, "InspectBell")
 	show_readings = CheckButton.new()
 	show_readings.name = "ShowReferenceReadings"
 	show_readings.text = "显示参考读数"
@@ -585,7 +610,7 @@ func _process(_delta: float) -> void:
 	if classroom != null:
 		classroom.tick(_delta)
 	var changed: bool = rendered_revision != world.render_revision or rendered_camera != world.rig.camera.global_transform or rendered_size != subviewport.size
-	var active: bool = changed or world.has_animation()
+	var active: bool = changed or world.has_animation() or (is_instance_valid(bell_inspection) and bell_inspection.running)
 	quiet_seconds = 0.0 if active else quiet_seconds + _delta
 	if active or quiet_seconds < 0.15:
 		subviewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -635,6 +660,14 @@ func _refresh_electrical(id: String) -> void:
 	if not electrical_controls.visible:
 		return
 	var component: CircuitComponent = electricity.circuit.components[id]
+	var student: bool = session.equipment[id].definition.kind == &"student_source"
+	source_controls.visible = student
+	bell_inspect_button.visible = component.kind == "bell"
+	if student:
+		source_mode.select(1 if component.parameters.get("ac", false) else 0)
+		source_enabled.set_pressed_no_signal(component.parameters.get("enabled", true))
+		voltage_knob.max_value = 220 if component.parameters.get("ac", false) else 24
+		voltage_knob.set_value_no_signal(component.value("voltage", 6))
 	var is_switch: bool = component.kind in ["switch", "spdt"]
 	var is_meter: bool = component.kind in ["ammeter", "voltmeter", "galvanometer"]
 	show_meter_dial.visible = is_meter
@@ -677,8 +710,10 @@ func _refresh_electrical(id: String) -> void:
 	parameter_label.visible = not is_switch and not is_meter
 	if not is_switch and not is_meter:
 		parameter_input.min_value = 0.1 if component.kind == "lamp" else 0.0
-		parameter_input.max_value = 24.0 if component.kind == "source" else 10000.0
+		parameter_input.max_value = (220.0 if student and component.parameters.get("ac", false) else 24.0) if component.kind == "source" else 10000.0
 		parameter_label.text = ("电动势 / V" if component.value("internal_resistance", 0.0) > 0.0 else "电源组电压 / V（可调教学模型）") if component.kind == "source" else "仿真电阻 / Ω"
+		if student:
+			parameter_label.text = "交流有效值 / V" if component.parameters.get("ac", false) else "直流输出 / V"
 		if component.kind == "lamp" and component.parameters.get("temperature_dependent", false):
 			parameter_label.text = "额定热态电阻 / Ω"
 		var key: String = "voltage" if component.kind == "source" else "forward_voltage" if component.kind == "led" else "resistance"
@@ -717,6 +752,10 @@ func _refresh_electrical(id: String) -> void:
 				meter_measurement.text += "\n" + _diagnostic_text(diagnostic.get("code", ""))
 	var direction: String = "C → " + ("断开" if int(component.parameters.get("throw", 0)) == 0 else str(component.parameters["throw"])) if component.kind == "spdt" else "量程柱 → 负极" if is_meter else "正极 → 负极" if component.kind == "source" else "A → B"
 	measurement.text = "%s\nU  %s V\nI  %s A\nP  %s W" % [direction, _number(values.get("voltage")), _number(values.get("current")), _number(values.get("power"))]
+	if student and component.parameters.get("ac", false):
+		measurement.text = "交流 50 Hz\nU有效值 %s V\nI有效值 %s A\n平均功率 %s W" % [_number(values.get("voltage_rms", values.get("voltage"))), _number(values.get("current_rms", values.get("current"))), _number(values.get("power"))]
+	if component.kind == "bell":
+		measurement.text = "线圈 A → B\nU %s V · I %s A\n触点 C–D：%s" % [_number(values.get("voltage")), _number(values.get("current")), "闭合" if component.parameters.get("contact_closed", true) else "断开"]
 
 func _number(value: Variant) -> String:
 	return "未确定" if value == null else "%.4f" % float(value)
@@ -819,3 +858,28 @@ func _exit_tree() -> void:
 func _on_hazard_changed(id: String, _level: float) -> void:
 	if id == session.selected_id:
 		_refresh_electrical(id)
+
+func _change_source_mode(index: int) -> void:
+	var id: String = session.selected_id
+	if not electricity.circuit.components.has(id):
+		return
+	var c: CircuitComponent = electricity.circuit.components[id]
+	# Atomic update: switching from 220 V AC never briefly enables 220 V DC.
+	var parameters: Dictionary = c.parameters.duplicate(true)
+	parameters.ac = index == 1
+	parameters.voltage = minf(c.value("voltage", 6), 220 if index == 1 else 24)
+	if electricity.circuit.set_parameters(id, parameters):
+		electricity.dirty = true
+		electricity.component_changed.emit(id)
+
+func _inspect_bell() -> void:
+	if is_instance_valid(bell_inspection):
+		return
+	bell_inspection = BellInspection.new()
+	add_child(bell_inspection)
+	for view: EquipmentView in world.views.values():
+		view.bell_muted = true
+	bell_inspection.closed.connect(func() -> void:
+		bell_inspection.queue_free()
+		for view: EquipmentView in world.views.values():
+			view.bell_muted = false)

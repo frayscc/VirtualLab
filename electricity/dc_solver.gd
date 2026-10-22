@@ -241,6 +241,7 @@ func _has_source_short(data: CircuitData, graph: CircuitTopology, result: Circui
 		var n: String = conductors.find_node(graph.find_node(c.terminal("n")))
 		if p == n:
 			result.diagnose("source_short_limited", "warning", c.id)
+	SourceLoopFaults.diagnose(data, graph, result)
 	return result.status == "error"
 
 func _solve_island(nodes: Array[String], branches: Array[Dictionary], reference_node: String, result: CircuitResult) -> Dictionary:
@@ -370,7 +371,7 @@ func _read_component(c: CircuitComponent, graph: CircuitTopology, islands: Dicti
 		current = main["current"]
 		if voltage != null and current != null:
 			power = float(voltage) * float(current)
-	elif c.kind in ["voltmeter", "switch", "spdt", "led"] or (c.kind == "lamp" and c.parameters.get("burned", false)):
+	elif (c.kind == "source" and not c.parameters.get("enabled", true)) or c.kind in ["voltmeter", "switch", "spdt", "led"] or (c.kind == "lamp" and c.parameters.get("burned", false)):
 		current = 0.0
 		power = 0.0
 	values["current"] = current

@@ -35,7 +35,7 @@ def validate(folder, reports, version, revision):
                 raise ValueError('ZIP and standalone assets differ')
     report = ET.parse(reports / 'gut.xml').getroot()
     cases = report.findall('.//testcase')
-    if len(cases) < 178 or any(report.findall('.//' + kind) for kind in ['failure', 'error', 'skipped']):
+    if len(cases) < 195 or any(report.findall('.//' + kind) for kind in ['failure', 'error', 'skipped']):
         raise ValueError('Incomplete or failing GUT report')
     return len(cases), sum(int(case.get('assertions', '0')) for case in cases)
 
@@ -58,11 +58,11 @@ def main():
                 archive.write(path, path.relative_to(args.reports))
     notes = f'''VirtualLab {args.version} — Phase 4 Windows x64 课堂试用版。
 
-本版为同类仪表自动编号A1/A2、V1/V2、G1/G2，实物和放大表盘一致。可选放大表盘固定在属性面板左侧，按创建顺序竖排，使用2:1读数裁切；表多时滚动，指针与实物逐帧同步。保留自定义电阻铭牌和左下角操作说明。
+本版修复多电池串联短路漏判；新增两端学生电源（DC 0–24 V / 50 Hz AC 0–220 V有效值）、四端电铃和原创敲铃声。电铃可独立检视、暂停与0.2/0.1倍慢动作，锤杆绕行和机械止挡修复穿模。新器材支持保存读取。交流采用准静态周期采样，直流表显示平均值，模型边界见docs/STUDENT_SOURCE_AND_BELL.md。
 
 请下载完整 VirtualLab-{args.version}-windows-x64.zip，解压后保持 EXE 和 PCK 在同一目录，成套更新。完全离线，无需安装Godot或Python。保留.vlab保存/读取、撤销重做、课堂预设及选线后改接。
 
-Windows Runner：{tests} 项GUT / {assertions} 条断言通过；导入、解析、实际EXE无界面启动和导出资源烟测通过。真实Windows鼠标/触屏、高DPI、核显性能及课堂长测仍需人工验收，见 docs/READABILITY_ACCEPTANCE.md。
+Windows Runner：{tests} 项GUT / {assertions} 条断言通过；导入、解析、实际EXE无界面启动和导出资源烟测通过。真实Windows鼠标/触屏、高DPI、核显性能及课堂长测仍需人工验收，见 docs/STUDENT_SOURCE_AND_BELL.md。
 
 源码提交：{revision}
 [构建记录](https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']})。随附验证日志ZIP、使用说明及Godot MIT / Noto OFL等许可证。

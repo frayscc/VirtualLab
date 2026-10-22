@@ -72,7 +72,7 @@ func test_capacity_limit_and_reset() -> void:
 func test_catalog_has_eleven_valid_definitions() -> void:
 	var definitions: Array[EquipmentDefinition] = EquipmentCatalog.definitions()
 	var kinds: Dictionary = {}
-	assert_eq(definitions.size(), 11)
+	assert_eq(definitions.size(), 13)
 	for item: EquipmentDefinition in definitions:
 		assert_false(kinds.has(item.kind))
 		kinds[item.kind] = true

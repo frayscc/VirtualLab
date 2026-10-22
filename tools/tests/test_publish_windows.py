@@ -13,7 +13,7 @@ class ReleasePackageValidation(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.folder = Path(self.temporary.name)
-        self.version = 'v0.4.4'
+        self.version = 'v0.5.0'
         self.revision = 'a' * 40
         (self.folder / 'VirtualLab.exe').write_bytes(b'verified-test-executable')
         (self.folder / 'VirtualLab.pck').write_bytes(b'verified-test-resource-pack')
@@ -21,7 +21,7 @@ class ReleasePackageValidation(unittest.TestCase):
                              native_windows_headless_verified=True, embedded_pck=False)
         self.package()
         root = ET.Element('testsuites')
-        for index in range(178):
+        for index in range(195):
             ET.SubElement(root, 'testcase', name=str(index), assertions='2')
         ET.ElementTree(root).write(self.folder / 'gut.xml')
 
@@ -38,7 +38,7 @@ class ReleasePackageValidation(unittest.TestCase):
             hashlib.sha256((self.folder / name).read_bytes()).hexdigest() + '  ' + name for name in names))
 
     def test_exact_verified_package_passes(self):
-        self.assertEqual(validate(self.folder, self.folder, self.version, self.revision), (178, 356))
+        self.assertEqual(validate(self.folder, self.folder, self.version, self.revision), (195, 390))
 
     def test_rejects_changed_source(self):
         with self.assertRaises(ValueError):

@@ -85,6 +85,7 @@ func bind_electricity(value: ElectricitySession) -> void:
 	electricity.component_changed.connect(_apply_component)
 	electricity.result_changed.connect(_apply_result)
 	electricity.hazard_changed.connect(_apply_hazard)
+	electricity.bell_updated.connect(_apply_bell)
 
 func _apply_component(id: String) -> void:
 	render_revision += 1
@@ -95,6 +96,8 @@ func _apply_component(id: String) -> void:
 			views[id].set_fault(c.parameters.get("failed", false))
 			if c.parameters.get("failed", false) or electricity.failure.exposure.get(id, 0.0) > 0.0:
 				views[id].set_hazard(electricity.failure.exposure.get(id, 1.0 if c.parameters.get("failed", false) else 0.0))
+		if views[id].state.definition.kind == &"student_source":
+			views[id].set_student_source(c.value("voltage", 6), c.parameters.get("ac", false), c.parameters.get("enabled", true))
 		if c.kind == "source":
 			views[id].set_supply_voltage(c.value("voltage", 3.0))
 		if c.kind == "switch":
@@ -712,3 +715,10 @@ func _drag_knife(screen: Vector2) -> void:
 		electricity.set_parameter(id, key, value)
 	views[id].switch_pivot.rotation.z = angle
 	connection_hint.emit("接点 %s · 已吸附" % (str(knife_snap) if c.kind == "spdt" else "闭合") if knife_snap > 0 else "闸刀已断开 · 拖向接点吸附")
+
+func _apply_bell(id: String, mechanism: BellMechanism) -> void:
+	if views.has(id):
+		var previous: float = views[id].bell_arm.rotation.z if views[id].bell_arm != null else 0.0
+		views[id].set_bell(mechanism)
+		if views[id].bell_arm != null and not is_equal_approx(previous, views[id].bell_arm.rotation.z):
+			render_revision += 1

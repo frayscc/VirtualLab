@@ -351,5 +351,63 @@
       "motor__FanPivot",
       "motor__Rotor"
     ]
+  },
+  "student_source": {
+    "footprint": [
+      0.18,
+      0.16
+    ],
+    "height": 0.108,
+    "terminals": {
+      "positive": [
+        -0.057,
+        0.04,
+        0.062
+      ],
+      "negative": [
+        -0.027,
+        0.04,
+        0.062
+      ]
+    },
+    "triangles": 7603,
+    "mesh_count": 17,
+    "moving_parts": [
+      "student_source__VoltageKnob"
+    ]
+  },
+  "bell": {
+    "footprint": [
+      0.128,
+      0.1
+    ],
+    "height": 0.197,
+    "terminals": {
+      "coil_a": [
+        -0.033,
+        0.177,
+        0.005
+      ],
+      "coil_b": [
+        0.033,
+        0.177,
+        0.005
+      ],
+      "contact_a": [
+        -0.033,
+        0.15,
+        0.005
+      ],
+      "contact_b": [
+        0.033,
+        0.15,
+        0.005
+      ]
+    },
+    "triangles": 36277,
+    "mesh_count": 25,
+    "moving_parts": [
+      "bell__ArmaturePivot"
+    ]
   }
 }
